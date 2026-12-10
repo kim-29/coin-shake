@@ -1,0 +1,36 @@
+Create ONE image: a sheet of the 14 Pentacles tarot cards (Ace to King) plus one card back for an original tarot deck in a mobile game.
+
+LAYOUT
+- ONE image containing a grid of 5 columns x 3 rows = 15 equal portrait cells, no gaps, no gutters, no grid lines.
+- Every cell has a 2:3 portrait ratio (for example 512x768, so the whole image is 2560x2304).
+- Read order: left to right, top to bottom.
+
+STYLE (identical in every cell)
+- One consistent original art style for the whole deck: rich hand-painted storybook illustration, deep indigo and violet night tones with warm gold highlights, soft glowing light.
+- Original designs. Do not copy any existing tarot deck; use only the classic symbols described below.
+- Full-bleed artwork filling each cell edge to edge. No borders, no frames, no card edges drawn.
+- NO text of any kind: no titles, no numbers, no roman numerals, no letters, no labels.
+- Keep the main subject centered, with a little breathing room at the top and bottom.
+- Friendly, positive mood suitable for all ages. No gore, no nudity.
+
+SUIT
+- Every card in this sheet belongs to the suit of Pentacles: the suit objects are golden coins engraved with a five-pointed star.
+- Show EXACTLY the number of suit objects each card needs (Ace = 1, Two = 2 ... Ten = 10); count them carefully. Court cards (Page, Knight, Queen, King) hold one.
+- Element and mood: earth and wealth; greens and golds in the accents.
+
+CELLS
+ 1. Ace: one large shining coin held by a hand from a cloud, a garden gate with roses below.
+ 2. Two: a juggler dancing while juggling two coins inside a ribbon shaped like an infinity loop, ships riding big waves behind.
+ 3. Three: a craftsman working on a cathedral arch while two people review plans, three coins carved into the arch.
+ 4. Four: a figure sitting firmly and holding one coin tightly to the chest, one coin on the head and two under the feet, a city behind.
+ 5. Five: two poor figures walking in the snow past a glowing stained-glass window with five coins.
+ 6. Six: a kind merchant holding scales and giving coins to two people kneeling, six coins floating.
+ 7. Seven: a farmer leaning on a hoe looking thoughtfully at a bush growing seven coins.
+ 8. Eight: a craftsman carefully carving coins at a workbench, eight coins (finished ones displayed on a post).
+ 9. Nine: an elegant figure in a lush vineyard garden with a falcon on a gloved hand, nine coins among the vines.
+10. Ten: a wealthy old man with dogs, a family under a grand archway, ten coins arranged in the scene.
+11. Page: a young student holding up one coin and studying it in a green field.
+12. Knight: a patient knight on a sturdy dark horse standing still in a plowed field, holding one coin.
+13. Queen: a caring queen on a throne in a blooming garden holding one coin in her lap, a rabbit nearby.
+14. King: a prosperous king on a throne decorated with bulls, grapes and vines all around, holding one coin.
+15. Card back: a symmetrical decorative pattern with a golden eight-pointed star on deep indigo (this cell is only a spare).

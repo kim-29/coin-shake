@@ -1,0 +1,28 @@
+Create ONE image: a sheet of 12 Major Arcana tarot cards (0 to XI) for an original tarot deck in a mobile game.
+
+LAYOUT
+- ONE image containing a grid of 4 columns x 3 rows = 12 equal portrait cells, no gaps, no gutters, no grid lines.
+- Every cell has a 2:3 portrait ratio (for example 512x768, so the whole image is 2048x2304).
+- Read order: left to right, top to bottom.
+
+STYLE (identical in every cell)
+- One consistent original art style for the whole deck: rich hand-painted storybook illustration, deep indigo and violet night tones with warm gold highlights, soft glowing light.
+- Original designs. Do not copy any existing tarot deck; use only the classic symbols described below.
+- Full-bleed artwork filling each cell edge to edge. No borders, no frames, no card edges drawn.
+- NO text of any kind: no titles, no numbers, no roman numerals, no letters, no labels.
+- Keep the main subject centered, with a little breathing room at the top and bottom.
+- Friendly, positive mood suitable for all ages. No gore, no nudity.
+
+CELLS
+ 1. The Fool: a carefree young traveler at a cliff edge under a bright sun, a small bundle on a stick over the shoulder, a little white dog at their heels.
+ 2. The Magician: a figure raising a glowing wand to the sky, an infinity symbol floating above the head, a cup, a sword, a coin and a wand laid on a table.
+ 3. The High Priestess: a calm robed woman seated between a black pillar and a white pillar, a crescent moon at her feet, a half-hidden scroll.
+ 4. The Empress: a warm, gentle queen on cushions in a golden wheat field, a Venus symbol on her shield, two small hearts floating nearby.
+ 5. The Emperor: a stern bearded ruler on a stone throne with ram heads, holding an orb and scepter, red mountains behind.
+ 6. The Hierophant: a wise teacher in robes raising a hand in blessing, two crossed golden keys at his feet.
+ 7. The Lovers: two figures facing each other under a radiant sun and an angel with open wings, two overlapping hearts of light.
+ 8. The Chariot: a determined driver in a chariot under a starry canopy, pulled by one black and one white sphinx.
+ 9. Strength: a gentle woman calmly closing the jaws of a lion, an infinity symbol above her head, flowers in her hair.
+10. The Hermit: a hooded old wanderer on a snowy peak holding a staff and a lantern with a glowing star inside.
+11. Wheel of Fortune: a great eight-spoked golden wheel turning in the clouds, four small stars or winged creatures in the corners.
+12. Justice: a calm figure on a throne holding a raised sword and perfectly balanced scales.

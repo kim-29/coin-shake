@@ -1,0 +1,26 @@
+Create ONE image: a sheet of 10 Major Arcana tarot cards (XII to XXI) for an original tarot deck in a mobile game.
+
+LAYOUT
+- ONE image containing a grid of 5 columns x 2 rows = 10 equal portrait cells, no gaps, no gutters, no grid lines.
+- Every cell has a 2:3 portrait ratio (for example 512x768, so the whole image is 2560x1536).
+- Read order: left to right, top to bottom.
+
+STYLE (identical in every cell)
+- One consistent original art style for the whole deck: rich hand-painted storybook illustration, deep indigo and violet night tones with warm gold highlights, soft glowing light.
+- Original designs. Do not copy any existing tarot deck; use only the classic symbols described below.
+- Full-bleed artwork filling each cell edge to edge. No borders, no frames, no card edges drawn.
+- NO text of any kind: no titles, no numbers, no roman numerals, no letters, no labels.
+- Keep the main subject centered, with a little breathing room at the top and bottom.
+- Friendly, positive mood suitable for all ages. No gore, no nudity.
+
+CELLS
+ 1. The Hanged Man: a serene figure hanging upside down by one foot from a living tree branch, a soft halo around the head.
+ 2. Death: an armored rider on a white horse carrying a flag with a white rose, a sun rising between two towers, a river flowing (gentle, not scary).
+ 3. Temperance: an angel pouring water between two cups, one foot on land and one in a pool, a path leading to a sunrise.
+ 4. The Devil: a horned shadowy figure above two small figures loosely chained, the chains are loose enough to slip off (mysterious, not frightening).
+ 5. The Tower: a tall tower struck by lightning, its crown toppling off, sparks and falling stones against a dark sky.
+ 6. The Star: a woman kneeling by a calm pool pouring water, one large eight-pointed star and seven small stars above.
+ 7. The Moon: a large crescent moon with a face, drops of light falling, a path winding between two towers, a dog and a wolf howling, a crayfish in the pool.
+ 8. The Sun: a big smiling sun with rays, a happy child on a white horse, sunflowers behind a wall.
+ 9. Judgement: an angel blowing a golden trumpet with a banner from the clouds, people rising joyfully below.
+10. The World: a dancing figure inside a large laurel wreath, holding two wands, four creatures (angel, eagle, lion, bull) in the corners.

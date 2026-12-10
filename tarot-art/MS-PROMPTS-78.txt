@@ -1,0 +1,238 @@
+Coin Shake tarot: 78 prompts for Microsoft Designer / Bing Image Creator.
+One card per prompt. Choose a portrait (tall) size if offered.
+Save each picture as: C:\workspace\coin\tarot-art\cards\<file name>.png
+
+[1/78] The Fool  ->  save as 00-fool.png
+Tall tarot card art, The Fool from an original tarot deck. A carefree young traveler at a cliff edge under a bright sun, a small bundle on a stick over the shoulder, a little white dog at their heels. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[2/78] The Magician  ->  save as 01-magician.png
+Tall tarot card art, The Magician from an original tarot deck. A figure raising a glowing wand to the sky, an infinity symbol floating above the head, a cup, a sword, a coin and a wand laid on a table. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[3/78] The High Priestess  ->  save as 02-high-priestess.png
+Tall tarot card art, The High Priestess from an original tarot deck. A calm robed woman seated between a black pillar and a white pillar, a crescent moon at her feet, a half-hidden scroll. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[4/78] The Empress  ->  save as 03-empress.png
+Tall tarot card art, The Empress from an original tarot deck. A warm, gentle queen on cushions in a golden wheat field, a Venus symbol on her shield, two small hearts floating nearby. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[5/78] The Emperor  ->  save as 04-emperor.png
+Tall tarot card art, The Emperor from an original tarot deck. A stern bearded ruler on a stone throne with ram heads, holding an orb and scepter, red mountains behind. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[6/78] The Hierophant  ->  save as 05-hierophant.png
+Tall tarot card art, The Hierophant from an original tarot deck. A wise teacher in robes raising a hand in blessing, two crossed golden keys at his feet. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[7/78] The Lovers  ->  save as 06-lovers.png
+Tall tarot card art, The Lovers from an original tarot deck. Two figures facing each other under a radiant sun and an angel with open wings, two overlapping hearts of light. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[8/78] The Chariot  ->  save as 07-chariot.png
+Tall tarot card art, The Chariot from an original tarot deck. A determined driver in a chariot under a starry canopy, pulled by one black and one white sphinx. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[9/78] Strength  ->  save as 08-strength.png
+Tall tarot card art, Strength from an original tarot deck. A gentle woman calmly closing the jaws of a lion, an infinity symbol above her head, flowers in her hair. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[10/78] The Hermit  ->  save as 09-hermit.png
+Tall tarot card art, The Hermit from an original tarot deck. A hooded old wanderer on a snowy peak holding a staff and a lantern with a glowing star inside. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[11/78] Wheel of Fortune  ->  save as 10-wheel-of-fortune.png
+Tall tarot card art, Wheel of Fortune from an original tarot deck. A great eight-spoked golden wheel turning in the clouds, four small stars or winged creatures in the corners. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[12/78] Justice  ->  save as 11-justice.png
+Tall tarot card art, Justice from an original tarot deck. A calm figure on a throne holding a raised sword and perfectly balanced scales. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[13/78] The Hanged Man  ->  save as 12-hanged-man.png
+Tall tarot card art, The Hanged Man from an original tarot deck. A serene figure hanging upside down by one foot from a living tree branch, a soft halo around the head. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[14/78] Death  ->  save as 13-death.png
+Tall tarot card art, Death from an original tarot deck. An armored rider on a white horse carrying a flag with a white rose, a sun rising between two towers, a river flowing (gentle, not scary). Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[15/78] Temperance  ->  save as 14-temperance.png
+Tall tarot card art, Temperance from an original tarot deck. An angel pouring water between two cups, one foot on land and one in a pool, a path leading to a sunrise. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[16/78] The Devil  ->  save as 15-devil.png
+Tall tarot card art, The Devil from an original tarot deck. A horned shadowy figure above two small figures loosely chained, the chains are loose enough to slip off (mysterious, not frightening). Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[17/78] The Tower  ->  save as 16-tower.png
+Tall tarot card art, The Tower from an original tarot deck. A tall tower struck by lightning, its crown toppling off, sparks and falling stones against a dark sky. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[18/78] The Star  ->  save as 17-star.png
+Tall tarot card art, The Star from an original tarot deck. A woman kneeling by a calm pool pouring water, one large eight-pointed star and seven small stars above. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[19/78] The Moon  ->  save as 18-moon.png
+Tall tarot card art, The Moon from an original tarot deck. A large crescent moon with a face, drops of light falling, a path winding between two towers, a dog and a wolf howling, a crayfish in the pool. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[20/78] The Sun  ->  save as 19-sun.png
+Tall tarot card art, The Sun from an original tarot deck. A big smiling sun with rays, a happy child on a white horse, sunflowers behind a wall. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[21/78] Judgement  ->  save as 20-judgement.png
+Tall tarot card art, Judgement from an original tarot deck. An angel blowing a golden trumpet with a banner from the clouds, people rising joyfully below. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[22/78] The World  ->  save as 21-world.png
+Tall tarot card art, The World from an original tarot deck. A dancing figure inside a large laurel wreath, holding two wands, four creatures (angel, eagle, lion, bull) in the corners. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[23/78] Ace of Wands  ->  save as 22-wands-ace.png
+Tall tarot card art, Ace of Wands (wooden wands sprouting green leaves, exact count). One shining wand held by a hand from a cloud, leaves sprouting, a castle far away. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[24/78] Two of Wands  ->  save as 23-wands-02.png
+Tall tarot card art, Two of Wands (wooden wands sprouting green leaves, exact count). A figure on a castle wall holding a small globe, looking far away, two wands. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[25/78] Three of Wands  ->  save as 24-wands-03.png
+Tall tarot card art, Three of Wands (wooden wands sprouting green leaves, exact count). A figure on a cliff watching ships sail out to sea, three wands planted beside them. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[26/78] Four of Wands  ->  save as 25-wands-04.png
+Tall tarot card art, Four of Wands (wooden wands sprouting green leaves, exact count). Four wands holding a flower garland, people celebrating under it, a castle behind. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[27/78] Five of Wands  ->  save as 26-wands-05.png
+Tall tarot card art, Five of Wands (wooden wands sprouting green leaves, exact count). Five people playfully clashing five wands in a friendly contest. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[28/78] Six of Wands  ->  save as 27-wands-06.png
+Tall tarot card art, Six of Wands (wooden wands sprouting green leaves, exact count). A rider wearing a laurel wreath on a white horse, holding a wand with a wreath, a crowd with five more wands cheering. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[29/78] Seven of Wands  ->  save as 28-wands-07.png
+Tall tarot card art, Seven of Wands (wooden wands sprouting green leaves, exact count). A figure on a hilltop bravely defending with one wand against six wands rising from below. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[30/78] Eight of Wands  ->  save as 29-wands-08.png
+Tall tarot card art, Eight of Wands (wooden wands sprouting green leaves, exact count). Eight wands flying swiftly through a clear sky over green hills. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[31/78] Nine of Wands  ->  save as 30-wands-09.png
+Tall tarot card art, Nine of Wands (wooden wands sprouting green leaves, exact count). A tired but watchful figure with a bandaged head leaning on one wand, eight wands standing behind like a fence. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[32/78] Ten of Wands  ->  save as 31-wands-10.png
+Tall tarot card art, Ten of Wands (wooden wands sprouting green leaves, exact count). A figure carrying a heavy bundle of ten wands toward a town. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[33/78] Page of Wands  ->  save as 32-wands-page.png
+Tall tarot card art, Page of Wands (wooden wands sprouting green leaves, exact count). A young messenger in a feathered cap looking with curiosity at a sprouting wand, desert and pyramids behind. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[34/78] Knight of Wands  ->  save as 33-wands-knight.png
+Tall tarot card art, Knight of Wands (wooden wands sprouting green leaves, exact count). A knight on a rearing horse charging forward holding a wand, salamander patterns on the tunic. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[35/78] Queen of Wands  ->  save as 34-wands-queen.png
+Tall tarot card art, Queen of Wands (wooden wands sprouting green leaves, exact count). A confident queen on a throne with lions, holding a wand and a sunflower, a black cat at her feet. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[36/78] King of Wands  ->  save as 35-wands-king.png
+Tall tarot card art, King of Wands (wooden wands sprouting green leaves, exact count). A bold king on a throne decorated with lions and salamanders, holding a sprouting wand. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[37/78] Ace of Cups  ->  save as 36-cups-ace.png
+Tall tarot card art, Ace of Cups (golden cups, exact count). One overflowing cup held by a hand from a cloud, five streams of water pouring, a dove above, lotus flowers below. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[38/78] Two of Cups  ->  save as 37-cups-02.png
+Tall tarot card art, Two of Cups (golden cups, exact count). Two people exchanging cups, a winged lion head floating above them. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[39/78] Three of Cups  ->  save as 38-cups-03.png
+Tall tarot card art, Three of Cups (golden cups, exact count). Three friends dancing and raising three cups in celebration among fruit and flowers. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[40/78] Four of Cups  ->  save as 39-cups-04.png
+Tall tarot card art, Four of Cups (golden cups, exact count). A figure sitting under a tree with arms crossed, three cups on the grass, a hand from a cloud offering a fourth cup. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[41/78] Five of Cups  ->  save as 40-cups-05.png
+Tall tarot card art, Five of Cups (golden cups, exact count). A cloaked figure looking sadly at three spilled cups, two cups still standing behind, a bridge leading home. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[42/78] Six of Cups  ->  save as 41-cups-06.png
+Tall tarot card art, Six of Cups (golden cups, exact count). A child giving a cup filled with flowers to a younger child in a cozy old village, six cups with flowers. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[43/78] Seven of Cups  ->  save as 42-cups-07.png
+Tall tarot card art, Seven of Cups (golden cups, exact count). A figure gazing at seven cups floating in the clouds, each holding a different dream (a castle, jewels, a wreath, a dragon, a face, a snake, a veiled figure). Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[44/78] Eight of Cups  ->  save as 43-cups-08.png
+Tall tarot card art, Eight of Cups (golden cups, exact count). A figure with a staff walking away from eight stacked cups toward the mountains under the moon. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[45/78] Nine of Cups  ->  save as 44-cups-09.png
+Tall tarot card art, Nine of Cups (golden cups, exact count). A contented figure sitting with arms crossed and a satisfied smile, nine cups arranged on a curved shelf behind. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[46/78] Ten of Cups  ->  save as 45-cups-10.png
+Tall tarot card art, Ten of Cups (golden cups, exact count). A happy family under a rainbow of ten cups, children dancing, a home in the distance. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[47/78] Page of Cups  ->  save as 46-cups-page.png
+Tall tarot card art, Page of Cups (golden cups, exact count). A young dreamer holding a cup with a small fish peeking out, the sea behind. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[48/78] Knight of Cups  ->  save as 47-cups-knight.png
+Tall tarot card art, Knight of Cups (golden cups, exact count). A graceful knight on a calm white horse holding a cup forward like an offering, a river nearby. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[49/78] Queen of Cups  ->  save as 48-cups-queen.png
+Tall tarot card art, Queen of Cups (golden cups, exact count). A gentle queen on a throne at the water's edge gazing into an ornate closed cup. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[50/78] King of Cups  ->  save as 49-cups-king.png
+Tall tarot card art, King of Cups (golden cups, exact count). A calm king on a throne floating on a rough sea, holding a cup and a scepter, a fish and a ship nearby. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[51/78] Ace of Swords  ->  save as 50-swords-ace.png
+Tall tarot card art, Ace of Swords (silver swords, exact count). One shining upright sword held by a hand from a cloud, a crown with leaves at its tip, mountains below. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[52/78] Two of Swords  ->  save as 51-swords-02.png
+Tall tarot card art, Two of Swords (silver swords, exact count). A blindfolded figure sitting by the sea holding two crossed swords over the chest, a crescent moon. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[53/78] Three of Swords  ->  save as 52-swords-03.png
+Tall tarot card art, Three of Swords (silver swords, exact count). A red heart pierced by three swords in a rainy gray sky (symbolic, not bloody). Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[54/78] Four of Swords  ->  save as 53-swords-04.png
+Tall tarot card art, Four of Swords (silver swords, exact count). A figure resting peacefully on a stone bench in a quiet chapel, three swords on the wall, one sword under the bench. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[55/78] Five of Swords  ->  save as 54-swords-05.png
+Tall tarot card art, Five of Swords (silver swords, exact count). A smug figure gathering five swords while two others walk away, windy clouds. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[56/78] Six of Swords  ->  save as 55-swords-06.png
+Tall tarot card art, Six of Swords (silver swords, exact count). A ferryman rowing a small boat with a cloaked figure and a child across calm water toward a far shore, six swords standing in the boat. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[57/78] Seven of Swords  ->  save as 56-swords-07.png
+Tall tarot card art, Seven of Swords (silver swords, exact count). A sneaky figure tiptoeing away from a camp carrying five swords, two swords left behind. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[58/78] Eight of Swords  ->  save as 57-swords-08.png
+Tall tarot card art, Eight of Swords (silver swords, exact count). A blindfolded figure loosely bound, standing among eight swords stuck in the ground, an open path behind. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[59/78] Nine of Swords  ->  save as 58-swords-09.png
+Tall tarot card art, Nine of Swords (silver swords, exact count). A figure sitting up in bed at night with head in hands, nine swords on the dark wall. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[60/78] Ten of Swords  ->  save as 59-swords-10.png
+Tall tarot card art, Ten of Swords (silver swords, exact count). A figure lying face down at the shore at dawn with ten swords in the back (symbolic, not bloody), a golden sunrise breaking on the horizon. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[61/78] Page of Swords  ->  save as 60-swords-page.png
+Tall tarot card art, Page of Swords (silver swords, exact count). An alert young figure holding a sword upright on a windy hill, clouds and birds. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[62/78] Knight of Swords  ->  save as 61-swords-knight.png
+Tall tarot card art, Knight of Swords (silver swords, exact count). A knight charging at full speed on a galloping horse with a raised sword, wind-swept trees. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[63/78] Queen of Swords  ->  save as 62-swords-queen.png
+Tall tarot card art, Queen of Swords (silver swords, exact count). A clear-eyed queen on a throne in the clouds, holding a sword upright, one hand raised. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[64/78] King of Swords  ->  save as 63-swords-king.png
+Tall tarot card art, King of Swords (silver swords, exact count). A just king on a throne with butterflies carved on it, holding an upright sword. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[65/78] Ace of Pentacles  ->  save as 64-pentacles-ace.png
+Tall tarot card art, Ace of Pentacles (golden coins with a five-pointed star, exact count). One large shining coin held by a hand from a cloud, a garden gate with roses below. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[66/78] Two of Pentacles  ->  save as 65-pentacles-02.png
+Tall tarot card art, Two of Pentacles (golden coins with a five-pointed star, exact count). A juggler dancing while juggling two coins inside a ribbon shaped like an infinity loop, ships riding big waves behind. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[67/78] Three of Pentacles  ->  save as 66-pentacles-03.png
+Tall tarot card art, Three of Pentacles (golden coins with a five-pointed star, exact count). A craftsman working on a cathedral arch while two people review plans, three coins carved into the arch. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[68/78] Four of Pentacles  ->  save as 67-pentacles-04.png
+Tall tarot card art, Four of Pentacles (golden coins with a five-pointed star, exact count). A figure sitting firmly and holding one coin tightly to the chest, one coin on the head and two under the feet, a city behind. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[69/78] Five of Pentacles  ->  save as 68-pentacles-05.png
+Tall tarot card art, Five of Pentacles (golden coins with a five-pointed star, exact count). Two poor figures walking in the snow past a glowing stained-glass window with five coins. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[70/78] Six of Pentacles  ->  save as 69-pentacles-06.png
+Tall tarot card art, Six of Pentacles (golden coins with a five-pointed star, exact count). A kind merchant holding scales and giving coins to two people kneeling, six coins floating. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[71/78] Seven of Pentacles  ->  save as 70-pentacles-07.png
+Tall tarot card art, Seven of Pentacles (golden coins with a five-pointed star, exact count). A farmer leaning on a hoe looking thoughtfully at a bush growing seven coins. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[72/78] Eight of Pentacles  ->  save as 71-pentacles-08.png
+Tall tarot card art, Eight of Pentacles (golden coins with a five-pointed star, exact count). A craftsman carefully carving coins at a workbench, eight coins (finished ones displayed on a post). Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[73/78] Nine of Pentacles  ->  save as 72-pentacles-09.png
+Tall tarot card art, Nine of Pentacles (golden coins with a five-pointed star, exact count). An elegant figure in a lush vineyard garden with a falcon on a gloved hand, nine coins among the vines. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[74/78] Ten of Pentacles  ->  save as 73-pentacles-10.png
+Tall tarot card art, Ten of Pentacles (golden coins with a five-pointed star, exact count). A wealthy old man with dogs, a family under a grand archway, ten coins arranged in the scene. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[75/78] Page of Pentacles  ->  save as 74-pentacles-page.png
+Tall tarot card art, Page of Pentacles (golden coins with a five-pointed star, exact count). A young student holding up one coin and studying it in a green field. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[76/78] Knight of Pentacles  ->  save as 75-pentacles-knight.png
+Tall tarot card art, Knight of Pentacles (golden coins with a five-pointed star, exact count). A patient knight on a sturdy dark horse standing still in a plowed field, holding one coin. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[77/78] Queen of Pentacles  ->  save as 76-pentacles-queen.png
+Tall tarot card art, Queen of Pentacles (golden coins with a five-pointed star, exact count). A caring queen on a throne in a blooming garden holding one coin in her lap, a rabbit nearby. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+
+[78/78] King of Pentacles  ->  save as 77-pentacles-king.png
+Tall tarot card art, King of Pentacles (golden coins with a five-pointed star, exact count). A prosperous king on a throne decorated with bulls, grapes and vines all around, holding one coin. Style: original storybook painting, indigo and violet night tones, warm gold glow, centered, full-bleed, no border. No text or numbers. Friendly.
+

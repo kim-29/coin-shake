@@ -1,0 +1,36 @@
+Create ONE image: a sheet of the 14 Swords tarot cards (Ace to King) plus one card back for an original tarot deck in a mobile game.
+
+LAYOUT
+- ONE image containing a grid of 5 columns x 3 rows = 15 equal portrait cells, no gaps, no gutters, no grid lines.
+- Every cell has a 2:3 portrait ratio (for example 512x768, so the whole image is 2560x2304).
+- Read order: left to right, top to bottom.
+
+STYLE (identical in every cell)
+- One consistent original art style for the whole deck: rich hand-painted storybook illustration, deep indigo and violet night tones with warm gold highlights, soft glowing light.
+- Original designs. Do not copy any existing tarot deck; use only the classic symbols described below.
+- Full-bleed artwork filling each cell edge to edge. No borders, no frames, no card edges drawn.
+- NO text of any kind: no titles, no numbers, no roman numerals, no letters, no labels.
+- Keep the main subject centered, with a little breathing room at the top and bottom.
+- Friendly, positive mood suitable for all ages. No gore, no nudity.
+
+SUIT
+- Every card in this sheet belongs to the suit of Swords: the suit objects are silver swords.
+- Show EXACTLY the number of suit objects each card needs (Ace = 1, Two = 2 ... Ten = 10); count them carefully. Court cards (Page, Knight, Queen, King) hold one.
+- Element and mood: air and thoughts; cool silvers and pale sky tones in the accents.
+
+CELLS
+ 1. Ace: one shining upright sword held by a hand from a cloud, a crown with leaves at its tip, mountains below.
+ 2. Two: a blindfolded figure sitting by the sea holding two crossed swords over the chest, a crescent moon.
+ 3. Three: a red heart pierced by three swords in a rainy gray sky (symbolic, not bloody).
+ 4. Four: a figure resting peacefully on a stone bench in a quiet chapel, three swords on the wall, one sword under the bench.
+ 5. Five: a smug figure gathering five swords while two others walk away, windy clouds.
+ 6. Six: a ferryman rowing a small boat with a cloaked figure and a child across calm water toward a far shore, six swords standing in the boat.
+ 7. Seven: a sneaky figure tiptoeing away from a camp carrying five swords, two swords left behind.
+ 8. Eight: a blindfolded figure loosely bound, standing among eight swords stuck in the ground, an open path behind.
+ 9. Nine: a figure sitting up in bed at night with head in hands, nine swords on the dark wall.
+10. Ten: a figure lying face down at the shore at dawn with ten swords in the back (symbolic, not bloody), a golden sunrise breaking on the horizon.
+11. Page: an alert young figure holding a sword upright on a windy hill, clouds and birds.
+12. Knight: a knight charging at full speed on a galloping horse with a raised sword, wind-swept trees.
+13. Queen: a clear-eyed queen on a throne in the clouds, holding a sword upright, one hand raised.
+14. King: a just king on a throne with butterflies carved on it, holding an upright sword.
+15. Card back: a symmetrical decorative pattern with a golden eight-pointed star on deep indigo (this cell is only a spare).

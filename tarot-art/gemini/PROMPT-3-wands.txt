@@ -1,0 +1,36 @@
+Create ONE image: a sheet of the 14 Wands tarot cards (Ace to King) plus one card back for an original tarot deck in a mobile game.
+
+LAYOUT
+- ONE image containing a grid of 5 columns x 3 rows = 15 equal portrait cells, no gaps, no gutters, no grid lines.
+- Every cell has a 2:3 portrait ratio (for example 512x768, so the whole image is 2560x2304).
+- Read order: left to right, top to bottom.
+
+STYLE (identical in every cell)
+- One consistent original art style for the whole deck: rich hand-painted storybook illustration, deep indigo and violet night tones with warm gold highlights, soft glowing light.
+- Original designs. Do not copy any existing tarot deck; use only the classic symbols described below.
+- Full-bleed artwork filling each cell edge to edge. No borders, no frames, no card edges drawn.
+- NO text of any kind: no titles, no numbers, no roman numerals, no letters, no labels.
+- Keep the main subject centered, with a little breathing room at the top and bottom.
+- Friendly, positive mood suitable for all ages. No gore, no nudity.
+
+SUIT
+- Every card in this sheet belongs to the suit of Wands: the suit objects are wooden wands (staffs) sprouting small green leaves.
+- Show EXACTLY the number of suit objects each card needs (Ace = 1, Two = 2 ... Ten = 10); count them carefully. Court cards (Page, Knight, Queen, King) hold one.
+- Element and mood: fire and passion; warm reds and oranges in the accents.
+
+CELLS
+ 1. Ace: one shining wand held by a hand from a cloud, leaves sprouting, a castle far away.
+ 2. Two: a figure on a castle wall holding a small globe, looking far away, two wands.
+ 3. Three: a figure on a cliff watching ships sail out to sea, three wands planted beside them.
+ 4. Four: four wands holding a flower garland, people celebrating under it, a castle behind.
+ 5. Five: five people playfully clashing five wands in a friendly contest.
+ 6. Six: a rider wearing a laurel wreath on a white horse, holding a wand with a wreath, a crowd with five more wands cheering.
+ 7. Seven: a figure on a hilltop bravely defending with one wand against six wands rising from below.
+ 8. Eight: eight wands flying swiftly through a clear sky over green hills.
+ 9. Nine: a tired but watchful figure with a bandaged head leaning on one wand, eight wands standing behind like a fence.
+10. Ten: a figure carrying a heavy bundle of ten wands toward a town.
+11. Page: a young messenger in a feathered cap looking with curiosity at a sprouting wand, desert and pyramids behind.
+12. Knight: a knight on a rearing horse charging forward holding a wand, salamander patterns on the tunic.
+13. Queen: a confident queen on a throne with lions, holding a wand and a sunflower, a black cat at her feet.
+14. King: a bold king on a throne decorated with lions and salamanders, holding a sprouting wand.
+15. Card back: a symmetrical decorative pattern with a golden eight-pointed star on deep indigo (this cell is only a spare).

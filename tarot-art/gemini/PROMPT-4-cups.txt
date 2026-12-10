@@ -1,0 +1,36 @@
+Create ONE image: a sheet of the 14 Cups tarot cards (Ace to King) plus one card back for an original tarot deck in a mobile game.
+
+LAYOUT
+- ONE image containing a grid of 5 columns x 3 rows = 15 equal portrait cells, no gaps, no gutters, no grid lines.
+- Every cell has a 2:3 portrait ratio (for example 512x768, so the whole image is 2560x2304).
+- Read order: left to right, top to bottom.
+
+STYLE (identical in every cell)
+- One consistent original art style for the whole deck: rich hand-painted storybook illustration, deep indigo and violet night tones with warm gold highlights, soft glowing light.
+- Original designs. Do not copy any existing tarot deck; use only the classic symbols described below.
+- Full-bleed artwork filling each cell edge to edge. No borders, no frames, no card edges drawn.
+- NO text of any kind: no titles, no numbers, no roman numerals, no letters, no labels.
+- Keep the main subject centered, with a little breathing room at the top and bottom.
+- Friendly, positive mood suitable for all ages. No gore, no nudity.
+
+SUIT
+- Every card in this sheet belongs to the suit of Cups: the suit objects are golden cups (chalices).
+- Show EXACTLY the number of suit objects each card needs (Ace = 1, Two = 2 ... Ten = 10); count them carefully. Court cards (Page, Knight, Queen, King) hold one.
+- Element and mood: water and feelings; soft blues and teals in the accents.
+
+CELLS
+ 1. Ace: one overflowing cup held by a hand from a cloud, five streams of water pouring, a dove above, lotus flowers below.
+ 2. Two: two people exchanging cups, a winged lion head floating above them.
+ 3. Three: three friends dancing and raising three cups in celebration among fruit and flowers.
+ 4. Four: a figure sitting under a tree with arms crossed, three cups on the grass, a hand from a cloud offering a fourth cup.
+ 5. Five: a cloaked figure looking sadly at three spilled cups, two cups still standing behind, a bridge leading home.
+ 6. Six: a child giving a cup filled with flowers to a younger child in a cozy old village, six cups with flowers.
+ 7. Seven: a figure gazing at seven cups floating in the clouds, each holding a different dream (a castle, jewels, a wreath, a dragon, a face, a snake, a veiled figure).
+ 8. Eight: a figure with a staff walking away from eight stacked cups toward the mountains under the moon.
+ 9. Nine: a contented figure sitting with arms crossed and a satisfied smile, nine cups arranged on a curved shelf behind.
+10. Ten: a happy family under a rainbow of ten cups, children dancing, a home in the distance.
+11. Page: a young dreamer holding a cup with a small fish peeking out, the sea behind.
+12. Knight: a graceful knight on a calm white horse holding a cup forward like an offering, a river nearby.
+13. Queen: a gentle queen on a throne at the water's edge gazing into an ornate closed cup.
+14. King: a calm king on a throne floating on a rough sea, holding a cup and a scepter, a fish and a ship nearby.
+15. Card back: a symmetrical decorative pattern with a golden eight-pointed star on deep indigo (this cell is only a spare).
