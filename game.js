@@ -256,6 +256,7 @@
     constructor() {
       this.name = 'motion';
       this.acc = { x: 0, y: 0 };
+      this.bias = { x: 0, y: 0 };
       this.listening = false;
       this.gotData = false;
       this.denied = false;
@@ -300,6 +301,12 @@
       let sy = -syUp;
       if (this.flipMode === 1 || this.flipMode === 3) sx = -sx;
       if (this.flipMode === 2 || this.flipMode === 3) sy = -sy;
+      // 센서 치우침 빼기: 가만히 두어도 센서가 0이 아닌 값을 조금씩 내는 기기가 많다.
+      // 1.5초 동안의 평균을 '치우침'으로 보고 빼면, 내려놓은 휴대폰에서 동전이 저절로 미끄러지지 않는다.
+      const now = performance.now(), dt = Math.min(0.1, (now - (this.lastT || now)) / 1000); this.lastT = now;
+      const k = dt / 1.5;
+      this.bias.x += (sx - this.bias.x) * k; this.bias.y += (sy - this.bias.y) * k;
+      sx -= this.bias.x; sy -= this.bias.y;
       this.acc.x = this.acc.x * 0.3 + sx * 0.7;
       this.acc.y = this.acc.y * 0.3 + sy * 0.7;
     }
@@ -1776,7 +1783,9 @@
     const mag = Math.hypot(a.x, a.y);
     if (mag >= MOTION_THRESHOLD) { shakenOnce = true; idleTime = 0; }
     else if (shakenOnce) idleTime += dt;
-    lastAccel = { x: a.x * P.shake, y: a.y * P.shake };
+    // 아주 약한 움직임(손 떨림, 내려놓은 휴대폰의 센서 잡음)은 동전에 전하지 않는다
+    const keep = mag > MOTION_THRESHOLD ? (mag - MOTION_THRESHOLD) / mag : 0;
+    lastAccel = { x: a.x * keep * P.shake, y: a.y * keep * P.shake };
 
     if (shakenOnce && idleTime >= P.idle) { stopRound(); return; }
     updateHud();
