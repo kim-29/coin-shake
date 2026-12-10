@@ -1,0 +1,4278 @@
+/* 코인 셰이크 — HTML/CSS/JS만 사용, 외부 라이브러리 없음 */
+(() => {
+  'use strict';
+
+  // ───────────────────────── 설정 ─────────────────────────
+  // 설정 (이 기기에 저장)
+  const settings = Object.assign(
+    { sound: true, music: true, sparks: true, vibrate: true, coins: 20, tarotSpread: 1, zodiac: [], bg: 'felt', coin: 'gold', lang: 'en' },
+    (() => { try { return JSON.parse(localStorage.getItem('coinshake.settings') || '{}'); } catch (e) { return {}; } })()
+  );
+  // 언어: 기본 영어, 설정에서 한국어로 바꿀 수 있음. tr('한국어', 'English')로 그때그때 고른다
+  if (!['en', 'ko'].includes(settings.lang)) settings.lang = 'en';
+  const tr = (ko, en) => (settings.lang === 'ko' ? ko : en);
+  // 동전 개수: 10~30개, 기본 20개 (예전 기본값 10개로 저장된 설정은 새 기본값으로 올린다)
+  if (!settings.coinsV2) { settings.coins = 20; settings.coinsV2 = true; }
+  settings.coins = Math.round(Math.min(30, Math.max(10, Number(settings.coins) || 20)));
+  if (!Array.isArray(settings.zodiac)) settings.zodiac = [];
+  settings.zodiac = [];   // 동전 대결에서 고른 코인: 고르는 화면은 늘 비운 채로 시작 (12지신은 0~11, 얼굴 코인은 'pack:<id>')
+  if (!['zodiac', 'face'].includes(settings.battleSet)) settings.battleSet = 'zodiac';   // 동전 대결 코인 종류
+
+  // 물리 옵션 (설정 화면에서 조절)
+  const PHYS_DEFS = [
+    { key: 'eCoin', label: '동전끼리 탄성', en: 'Coin bounce', tipEn: 'How much coins bounce off each other', min: 0.1, max: 1.0, step: 0.05, def: 0.8, fmt: v => v.toFixed(2), tip: '부딪친 뒤 튀어나가는 정도' },
+    { key: 'eWall', label: '벽 탄성', en: 'Wall bounce', tipEn: 'How much coins bounce off the box walls', min: 0.1, max: 1.0, step: 0.05, def: 0.7, fmt: v => v.toFixed(2), tip: '상자 벽에서 튕기는 정도' },
+    { key: 'muS', label: '정지 마찰', en: 'Static friction', tipEn: 'Higher means gentle shakes do not move coins', min: 0, max: 0.8, step: 0.02, def: 0, fmt: v => v.toFixed(2), tip: '클수록 살살 흔들면 안 움직임' },
+    { key: 'muK', label: '미끄럼 마찰', en: 'Sliding friction', tipEn: 'Higher means coins stop sooner', min: 0, max: 0.8, step: 0.02, def: 0, fmt: v => v.toFixed(2), tip: '클수록 빨리 멈춤' },
+    { key: 'shake', label: '흔들림 세기', en: 'Shake strength', tipEn: 'How strongly your shaking is applied', min: 0.3, max: 2.5, step: 0.1, def: 2.0, fmt: v => '×' + v.toFixed(1), tip: '흔드는 힘을 몇 배로 받을지' },
+    { key: 'maxSpeed', label: '최대 속도', en: 'Max speed', tipEn: 'Screen widths per second', min: 1, max: 10, step: 0.5, def: 5, fmt: v => v.toFixed(1), tip: '화면 가로 길이 / 초' },
+    { key: 'coinSize', label: '동전 크기', en: 'Coin size', tipEn: 'Times the normal size · shrinks a little when there are many coins', min: 1, max: 2, step: 0.1, def: 1, fmt: v => '×' + v.toFixed(1), tip: '기본 크기의 몇 배 · 동전이 많으면 자동으로 조금 작아져요' },
+    { key: 'idle', label: '대기 시간', en: 'Wait time', tipEn: 'Countdown before start, and wait after you stop shaking', min: 1, max: 5, step: 0.5, def: 2, fmt: v => v.toFixed(1) + tr('초', 's'), tip: '시작 전 카운트다운, 흔들기를 멈춘 뒤 기다리는 시간' },
+  ];
+  settings.phys = Object.assign({}, ...PHYS_DEFS.map(d => ({ [d.key]: d.def })), settings.phys || {});
+  // 마찰 0이 새 기본값: 마찰이 없어야 흔드는 버릇과 상관없이 상자 크기만으로 확률이 정해진다.
+  // 예전 기본값(0.2 / 0.18)으로 저장된 설정은 한 번만 새 기본값으로 바꾼다.
+  if (!settings.physV2) { settings.phys.muS = 0; settings.phys.muK = 0; settings.physV2 = true; }
+  // 흔들림 세기 기본값 ×2: 살살 흔들어도 동전이 충분히 퍼져 확률이 흔드는 방법과 상관없게 된다.
+  if (!settings.physV3) { if (Number(settings.phys.shake) === 1) settings.phys.shake = 2; settings.physV3 = true; }
+  for (const d of PHYS_DEFS) {
+    const v = Number(settings.phys[d.key]);
+    settings.phys[d.key] = Number.isFinite(v) ? Math.min(d.max, Math.max(d.min, v)) : d.def;
+  }
+  delete settings.phys.size;   // 예전 크기 설정은 버림
+  const P = settings.phys;
+  const saveSettings = () => { try { localStorage.setItem('coinshake.settings', JSON.stringify(settings)); } catch (e) { /* 무시 */ } };
+  const DT = 1 / 120;              // 고정 물리 시간 간격
+  const MOTION_THRESHOLD = 0.6;    // m/s², 이보다 작으면 "안 흔드는 중"
+  const SCREEN_SHORT_M = 0.07;     // 휴대폰 화면 짧은 변의 실제 길이(m) — 실제 크기 기준 물리
+  const GRAVITY = 9.8;
+  const DOUBLE_TAP_MS = 380;
+  const PHONE_BODY_M = 0.16;       // PC 화면의 휴대폰 모형 높이(m)
+  const PHONE_VISUAL = 0.45;       // 휴대폰 모형이 움직이는 화면상 비율
+
+  const params = new URLSearchParams(location.search);
+
+  // ───────────────────────── DOM ─────────────────────────
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const hud = document.getElementById('hud');
+  const elTop = document.getElementById('topText');
+  const elBig = document.getElementById('big');
+  const elMsg = document.getElementById('msg');
+  const elBottom = document.getElementById('bottom');
+  const menuBtn = document.getElementById('menuBtn');
+  const menu = document.getElementById('menu');
+  const panels = {
+    title: document.getElementById('titlePanel'),
+    mode: document.getElementById('modePanel'),
+    zodiac: document.getElementById('zodiacPanel'),
+    phys: document.getElementById('physPanel'),
+    bg: document.getElementById('bgPanel'),
+    coin: document.getElementById('coinPanel'),
+    spread: document.getElementById('spreadPanel'),
+    memo: document.getElementById('memoPanel'),
+    settings: document.getElementById('settingsPanel'),
+    help: document.getElementById('helpPanel'),
+  };
+  const pcHelp = document.getElementById('pcHelp');
+
+  // ───────────────────────── 상태 ─────────────────────────
+  let winW = 0, winH = 0, dpr = 1;
+  let W = 0, H = 0;           // 게임 화면(휴대폰 화면) 크기
+  let R = 10;                 // 동전 반지름
+  let BW = 0, BH = 0;         // 상자 크기 (화면 × 2)
+  let viewX = 0, viewY = 0;   // 상자 안에서 화면이 시작하는 위치 (정중앙)
+  let minDim = 1;
+  let pxPerM = 1;             // 게임 화면 기준 1m 당 픽셀
+  let screenRect = { x: 0, y: 0, w: 1, h: 1, r: 0 };
+  let bodyRect = { x: 0, y: 0, w: 1, h: 1, r: 0 };
+  let phonePxPerM = 1;        // 휴대폰 모형 기준 1m 당 픽셀
+  let coinSprite = null, silverSprite = null, bgCanvas = null;
+  let tarotSprites = {};   // 카드 번호별 동전 그림 (크기가 바뀌면 다시 만듦)
+  const spriteOf = c => {
+    if (c.down) return backSprite();   // 짝 맞추기: 뒤집어 둔 동전
+    if (c.kind === 'tarot') {
+      // 타로 동전은 모두 같은 뒷면: 멈추고 뒤집기 전에는 무슨 카드인지 모른다
+      if (!tarotSprites.back) tarotSprites.back = makeCoinSprite(R, dpr, 'tarot', '★');
+      return tarotSprites.back;
+    }
+    if (typeof c.zod === 'string') {   // 동전 대결의 얼굴 코인
+      const pack = packOf(c.zod), sp = pack && faceSpriteOf(c, pack);
+      if (sp) return sp;   // 그림이 아직 안 읽혔으면 기본 금화
+      return coinSprite;
+    }
+    if (c.zod !== undefined) {
+      if (!zodiacSprites[c.zod]) zodiacSprites[c.zod] = makeCoinSprite(R, dpr, 'z' + c.zod);
+      return zodiacSprites[c.zod];
+    }
+    return c.kind === 'silver' ? silverSprite : coinSprite;
+  };
+  let zodiacSprites = {};
+
+  // ───────────────────────── 타로 메이저 아르카나 22장 ─────────────────────────
+  // 카드 그림이 뜻하는 것 (전통 타로 상징을 단순하게 그린 것)
+  const TAROT_PIC = ["해 아래 절벽 끝에 선 여행자와 막대 끝 보따리: 두려움 없이 떠나는 새 출발", "머리 위 무한대(∞), 별을 단 지팡이, 탁자 위 도구들: 가진 재능을 마음껏 쓰는 힘", "검은 기둥과 흰 기둥 사이에 뜬 초승달: 드러나지 않은 지혜와 직감", "금성(♀) 기호와 두 하트: 사랑과 풍요, 따뜻한 돌봄", "왕관과 왕의 구슬: 질서와 책임, 단단한 중심", "엇갈린 두 열쇠: 전통과 가르침, 믿을 만한 조언", "빛 속에 겹쳐진 두 하트: 사랑, 그리고 마음을 따르는 선택", "별 지붕을 단 수레와 두 바퀴: 의지로 밀고 나가는 전진", "무한대(∞) 아래 따뜻한 하트: 부드러움으로 이기는 마음의 힘", "지팡이와 별빛 등불: 혼자 길을 비추며 답을 찾는 성찰", "여덟 살의 바퀴와 네 별: 돌고 도는 운명과 흐름이 바뀌는 순간", "평형을 이룬 저울: 공정함과 균형", "들보에 거꾸로 매달린 사람과 머리의 후광: 멈추고 거꾸로 볼 때 얻는 깨달음", "두 탑 사이로 떠오르는 해와 흐르는 강: 끝난 뒤에 오는 새 시작", "두 잔 사이를 흐르는 물: 알맞게 섞고 맞추는 조화", "서로 묶인 사슬 고리와 붉은 뿔: 벗어나기 어려운 유혹과 집착", "번개를 맞아 흔들리는 탑과 왕관: 갑작스러운 변화", "큰 별과 작은 별 일곱, 잔잔한 물결: 희망과 회복", "초승달과 떨어지는 물방울, 두 탑 사이의 길: 흐릿한 불안과 상상", "웃는 얼굴의 해: 밝은 성공과 기쁨", "빛을 뿜는 나팔과 깃발: 부름에 답해 다시 일어섬", "월계관 안의 별과 네 귀퉁이 별: 하나의 완성과 성취"];
+  const TAROT = [
+    ['0', '바보', 'The Fool', '새로운 출발', '망설이던 일을 가볍게 시작해 보세요. 뜻밖의 즐거움이 기다리고 있어요.'],
+    ['I', '마법사', 'The Magician', '재능과 기회', '가진 재주를 마음껏 펼칠 날이에요. 말 한마디가 기회를 만들어요.'],
+    ['II', '여사제', 'The High Priestess', '직감', '겉보다 속을 보세요. 조용히 떠오르는 느낌이 정답이에요.'],
+    ['III', '여황제', 'The Empress', '풍요', '넉넉하고 따뜻한 기운이 가득해요. 좋은 것을 나누면 복이 되어 돌아와요.'],
+    ['IV', '황제', 'The Emperor', '안정과 리더십', '계획대로 밀고 나가면 결과가 따라와요. 중심을 단단히 잡으세요.'],
+    ['V', '교황', 'The Hierophant', '조언', '믿을 만한 사람의 조언이 길을 밝혀 줘요. 귀를 열어 두세요.'],
+    ['VI', '연인', 'The Lovers', '사랑과 선택', '마음이 이끄는 쪽을 고르세요. 좋은 인연의 기운이 가까이 있어요.'],
+    ['VII', '전차', 'The Chariot', '전진', '속도를 내도 좋은 날이에요. 망설이지 말고 앞으로 나아가세요.'],
+    ['VIII', '힘', 'Strength', '부드러운 끈기', '부드러운 끈기가 큰 힘을 이겨요. 서두르지 않으면 다 잘 풀려요.'],
+    ['IX', '은둔자', 'The Hermit', '성찰', '잠시 혼자만의 시간을 가지면 답이 보여요. 쉬어 가도 괜찮아요.'],
+    ['X', '운명의 수레바퀴', 'Wheel of Fortune', '전환점', '흐름이 바뀌는 날이에요. 행운의 바퀴가 당신 쪽으로 돌고 있어요.'],
+    ['XI', '정의', 'Justice', '균형', '공정하게 판단하면 손해 볼 일이 없어요. 약속을 꼭 지키세요.'],
+    ['XII', '매달린 사람', 'The Hanged Man', '관점 바꾸기', '잠깐 멈추고 거꾸로 보면 새로운 길이 보여요.'],
+    ['XIII', '죽음', 'Death', '끝과 새 시작', '낡은 것을 정리하면 새것이 들어와요. 끝은 곧 시작이에요.'],
+    ['XIV', '절제', 'Temperance', '조화', '적당함이 최고의 비결이에요. 균형을 맞추면 모든 게 순조로워요.'],
+    ['XV', '악마', 'The Devil', '유혹 주의', '달콤한 유혹을 조심하세요. 오늘은 충동구매 금지!'],
+    ['XVI', '탑', 'The Tower', '뜻밖의 변화', '예상 밖의 일이 생겨도 금방 지나가요. 유연하게 대처하면 오히려 기회예요.'],
+    ['XVII', '별', 'The Star', '희망', '바라던 일에 희망의 빛이 비춰요. 소원을 하나 빌어 보세요.'],
+    ['XVIII', '달', 'The Moon', '막연한 불안', '막연한 걱정은 대부분 일어나지 않아요. 확인하고 움직이면 괜찮아요.'],
+    ['XIX', '태양', 'The Sun', '성공과 기쁨', '밝고 활기찬 하루예요. 하는 일마다 시원하게 풀려요.'],
+    ['XX', '심판', 'Judgement', '다시 일어섬', '미뤄 둔 일을 다시 꺼내면 좋은 소식이 찾아와요.'],
+    ['XXI', '세계', 'The World', '완성', '하나의 일이 멋지게 마무리돼요. 축하받을 일이 생겨요.'],
+  ].map(([roman, ko, en, key, text], i) => ({ roman, ko, en, key, text, pic: TAROT_PIC[i] }));
+  // 78장: 0~21 메이저(위 22장 + 역방향 풀이), 22~77 마이너 56장 (tarot-data.js)
+  const TAROT78 = window.TAROT_DATA.list.map((d, i) => (i < 22 ? { ...TAROT[i], major: true, keyRev: d.keyRev, textRev: d.textRev } : d));
+  const TAROT_LAYERS = 3;   // 타로 동전은 세 층(과거·현재·미래)에 26개씩. 같은 층끼리만 부딪힌다
+
+  let coins = [];
+  let state = 'title';        // title(초기 화면) → ready → countdown → shaking → stopped
+  let countdownLeft = 0;
+  let idleTime = 0;
+  let shakenOnce = false;
+  let devMode = false;
+  let pointerHeld = false;
+  let lastAccel = { x: 0, y: 0 };
+  let finalCount = 0;
+
+  // ───────────────────────── 입력 공통: 사람처럼 흔들기 ─────────────────────────
+  // 휴대폰(상자)의 위치를 실제 단위(m)로 흉내 낸다. 목표 위치를 스프링으로 따라가므로
+  // 가속도가 부드럽고, 앞뒤로 왕복하는 사람 손의 흔들림이 된다.
+  class PhoneBody {
+    constructor() {
+      this.pos = { x: 0, y: 0 };
+      this.vel = { x: 0, y: 0 };
+      this.acc = { x: 0, y: 0 };
+    }
+    step(target, dt) {
+      const w = 55, z = 0.7, n = 4, h = dt / n;
+      let sx = 0, sy = 0;
+      for (let i = 0; i < n; i++) {
+        const ax = w * w * (target.x - this.pos.x) - 2 * z * w * this.vel.x;
+        const ay = w * w * (target.y - this.pos.y) - 2 * z * w * this.vel.y;
+        this.vel.x += ax * h; this.vel.y += ay * h;
+        this.pos.x += this.vel.x * h; this.pos.y += this.vel.y * h;
+        sx += ax; sy += ay;
+      }
+      this.acc.x = sx / n; this.acc.y = sy / n;
+    }
+  }
+
+  // 사람 손: 초당 3.5~5.5번 왕복, 한 번 왕복할 때마다 세기와 방향이 조금씩 바뀐다
+  class HumanShaker {
+    constructor() {
+      this.env = 0;
+      this.phase = 0;
+      this.newPattern();
+      this.amp = this.nextAmp = 0.035;
+      this.freq = this.nextFreq = 4.5;
+    }
+    newPattern() {
+      // 대부분 위아래 또는 좌우로 흔들고, 가끔 대각선
+      const base = Math.random() < 0.55 ? Math.PI / 2 : 0;
+      this.theta = base + (Math.random() - 0.5) * 0.9;
+      this.wobPhase = Math.random() * Math.PI * 2;
+      this.asym = (Math.random() - 0.5) * 0.7;
+    }
+    newStroke() {
+      // 보통 2~5cm, 가끔 세게 휙 흔드는 동작
+      this.nextAmp = Math.random() < 0.15 ? 0.06 + Math.random() * 0.03 : 0.02 + Math.random() * 0.035;
+      // 손목이 한쪽으로 더 세게 치는 버릇: 방향이 수시로 바뀌어 동전이 이리저리 흩어진다
+      if (Math.random() < 0.35) this.asym = (Math.random() - 0.5) * 0.7;
+      this.nextFreq = 3.5 + Math.random() * 2;
+      this.theta += (Math.random() - 0.5) * 0.5;
+      if (Math.random() < 0.06) this.theta += Math.PI / 2;   // 가끔 방향을 확 바꿈
+    }
+    target(dt, active) {
+      if (active && this.env < 0.01) this.newPattern();
+      const tau = active ? 0.08 : 0.05;
+      this.env += ((active ? 1 : 0) - this.env) * (1 - Math.exp(-dt / tau));
+      if (this.env < 0.001 && !active) { this.env = 0; return { x: 0, y: 0 }; }
+      const s = 1 - Math.exp(-dt / 0.06);
+      this.amp += (this.nextAmp - this.amp) * s;
+      this.freq += (this.nextFreq - this.freq) * s;
+      const before = Math.sin(this.phase);
+      this.phase += Math.PI * 2 * this.freq * dt;
+      if ((before < 0) !== (Math.sin(this.phase) < 0)) this.newStroke();
+      const main = Math.sin(this.phase) + this.asym * Math.sin(this.phase * 2 + 0.7);
+      const wob = 0.22 * Math.sin(this.phase * 0.5 + this.wobPhase);
+      const ux = Math.cos(this.theta), uy = Math.sin(this.theta);
+      const a = this.env * this.amp;
+      return { x: a * (main * ux - wob * uy), y: a * (main * uy + wob * ux) };
+    }
+  }
+
+  // ───────────────────────── 입력 ─────────────────────────
+  // InputSource 인터페이스: update(t, dt, enabled), getAcceleration() → {x, y} (m/s², 화면 기준, y는 아래쪽이 +)
+
+  // PC: 스페이스바를 누르는 동안 사람처럼 흔들기 + 휴대폰 모형을 마우스로 잡고 흔들기
+  class SpaceShakeInput {
+    constructor() {
+      this.name = 'space';
+      this.held = false;
+      this.body = new PhoneBody();
+      this.shaker = new HumanShaker();
+      this.drag = null;        // 마우스로 잡은 위치 (m)
+      window.addEventListener('keydown', e => {
+        if (e.code === 'Space') { e.preventDefault(); this.held = true; }
+      });
+      window.addEventListener('keyup', e => {
+        if (e.code === 'Space') { e.preventDefault(); this.held = false; }
+      });
+      window.addEventListener('blur', () => { this.held = false; this.drag = null; });
+    }
+    update(t, dt, enabled) {
+      const auto = this.shaker.target(dt, enabled && this.held);
+      const tx = auto.x + (enabled && this.drag ? this.drag.x : 0);
+      const ty = auto.y + (enabled && this.drag ? this.drag.y : 0);
+      this.body.step({ x: tx, y: ty }, dt);
+    }
+    getAcceleration() { return this.body.acc; }
+    get visual() { return this.body; }
+    get fallback() { return false; }
+    get hint() { return tr('스페이스바를 누르고 있거나\n휴대폰을 마우스로 잡고 흔드세요', 'Hold the space bar\nor grab the phone with the mouse and shake'); }
+  }
+
+  const FLIP_MODES = ['끔', '좌우', '상하', '좌우+상하'];
+  const FLIP_MODES_EN = ['Off', 'Left-right', 'Up-down', 'Both'];
+
+  // 휴대폰: 실제 센서
+  class MotionInput {
+    constructor() {
+      this.name = 'motion';
+      this.acc = { x: 0, y: 0 };
+      this.listening = false;
+      this.gotData = false;
+      this.denied = false;
+      this.listenStart = 0;
+      this.flipMode = Number(localStorage.getItem('coinshake.flip') || 0) % FLIP_MODES.length;
+      this.body = new PhoneBody();          // 센서가 없을 때 길게 누르기용
+      this.shaker = new HumanShaker();
+      this.onMotion = this.onMotion.bind(this);
+    }
+
+    // iOS: 반드시 사용자 터치 안에서 호출
+    requestPermission() {
+      if (this.listening || this.denied) return;
+      if (typeof window.DeviceMotionEvent === 'undefined') { this.denied = true; return; }
+      if (typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission()
+          .then(res => { if (res === 'granted') this.listen(); else this.denied = true; })
+          .catch(() => { this.denied = true; });
+      } else {
+        this.listen();
+      }
+    }
+
+    listen() {
+      if (this.listening) return;
+      window.addEventListener('devicemotion', this.onMotion);
+      this.listening = true;
+      this.listenStart = performance.now();
+    }
+
+    onMotion(e) {
+      const a = e.acceleration;               // 중력이 빠진 값
+      if (!a || a.x == null || a.y == null) return;
+      this.gotData = true;
+      // 기기 좌표(x 오른쪽, y 위쪽) → 화면 좌표(x 오른쪽, y 아래쪽), 화면 회전 반영
+      let ang = 0;
+      if (screen.orientation && typeof screen.orientation.angle === 'number') ang = screen.orientation.angle;
+      else if (typeof window.orientation === 'number') ang = window.orientation;
+      const th = (ang * Math.PI) / 180;
+      let sx = a.x * Math.cos(th) + a.y * Math.sin(th);
+      const syUp = -a.x * Math.sin(th) + a.y * Math.cos(th);
+      let sy = -syUp;
+      if (this.flipMode === 1 || this.flipMode === 3) sx = -sx;
+      if (this.flipMode === 2 || this.flipMode === 3) sy = -sy;
+      this.acc.x = this.acc.x * 0.3 + sx * 0.7;
+      this.acc.y = this.acc.y * 0.3 + sy * 0.7;
+    }
+
+    get fallback() {
+      // 센서가 없거나, 거부되었거나, 1.5초가 지나도 값이 안 들어오면 길게 누르기로 대신
+      if (this.denied) return true;
+      if (!this.listening) return false;
+      return !this.gotData && performance.now() - this.listenStart > 1500;
+    }
+
+    update(t, dt, enabled) {
+      this.body.step(this.shaker.target(dt, enabled && pointerHeld), dt);
+    }
+
+    getAcceleration() {
+      const s = this.gotData ? this.acc : { x: 0, y: 0 };
+      return { x: s.x + this.body.acc.x, y: s.y + this.body.acc.y };
+    }
+
+    get visual() { return null; }
+
+    cycleFlip() {
+      this.flipMode = (this.flipMode + 1) % FLIP_MODES.length;
+      localStorage.setItem('coinshake.flip', String(this.flipMode));
+    }
+
+    get hint() {
+      return this.fallback ? tr('센서를 쓸 수 없어요.\n화면을 길게 누르면 흔들려요', 'Motion sensor unavailable.\nPress and hold the screen to shake') : tr('휴대폰을 흔드세요', 'Shake your phone');
+    }
+  }
+
+  function chooseInput() {
+    const forced = params.get('input');
+    if (forced === 'space') return new SpaceShakeInput();
+    if (forced === 'motion') return new MotionInput();
+    // 주 입력이 손가락인 기기(휴대폰/태블릿)만 센서 사용. 터치스크린 노트북은 스페이스바.
+    const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    if (touch && 'DeviceMotionEvent' in window) return new MotionInput();
+    return new SpaceShakeInput();
+  }
+
+  const input = chooseInput();
+  // PC에서는 휴대폰 모형 안에서 게임을 보여준다 (?frame=0 으로 끌 수 있음)
+  const frameMode = params.get('frame') === '1' || (params.get('frame') !== '0' && input.name === 'space');
+
+  if (frameMode) {
+    hud.classList.add('framed');
+    pcHelp.hidden = false;
+  }
+
+
+  // ───────────────────────── 화면 / 상자 크기 ─────────────────────────
+  function readViewport() {
+    const vv = window.visualViewport;
+    const w = vv ? vv.width : window.innerWidth;
+    const h = vv ? vv.height : window.innerHeight;
+    return { w: Math.max(1, Math.round(w || window.innerWidth)), h: Math.max(1, Math.round(h || window.innerHeight)) };
+  }
+
+  function resize() {
+    const { w, h } = readViewport();
+    const newDpr = Math.min(window.devicePixelRatio || 1, 3);
+    if (w === winW && h === winH && newDpr === dpr && coinSprite) return;
+    winW = w; winH = h; dpr = newDpr;
+
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+    canvas.style.width = w + 'px';
+    canvas.style.height = h + 'px';
+
+    // 게임 화면 영역 정하기
+    if (frameMode) {
+      const helpSpace = 48;
+      const availH = h - helpSpace - 24;
+      let sh = Math.min(availH * 0.9, w * 0.85 * (19.5 / 9));
+      sh = Math.max(200, sh);
+      const sw = sh * 9 / 19.5;
+      const bezel = sw * 0.055;
+      const bw = sw + bezel * 2, bh = sh + bezel * 2;
+      const bx = (w - bw) / 2, by = Math.max(8, (h - helpSpace - bh) / 2);
+      bodyRect = { x: bx, y: by, w: bw, h: bh, r: bw * 0.15 };
+      screenRect = { x: bx + bezel, y: by + bezel, w: sw, h: sh, r: sw * 0.12 };
+      phonePxPerM = bh / PHONE_BODY_M;
+    } else {
+      screenRect = { x: 0, y: 0, w, h, r: 0 };
+    }
+
+    const nw = Math.max(1, Math.round(screenRect.w));
+    const nh = Math.max(1, Math.round(screenRect.h));
+    const oldW = W, oldH = H;
+    W = nw; H = nh;
+    minDim = Math.min(W, H);
+    R = minDim / 9 * effCoinSize(); // 기본(×1): 지름 = 짧은 변의 2/9
+    pxPerM = minDim / SCREEN_SHORT_M;
+    applyBox();
+
+    if (oldW > 0 && coins.length && (oldW !== W || oldH !== H)) {
+      // 상자 크기가 바뀐 비율만큼 위치/속도를 옮겨서, 화면 안 동전은 화면 안에 남게 한다
+      const sx = W / oldW, sy = H / oldH;
+      for (const c of coins) { c.x *= sx; c.y *= sy; c.vx *= sx; c.vy *= sy; }
+      if (state !== 'stopped') separateCoins(8);
+      for (const c of coins) clampToBox(c);
+    }
+
+    coinSprite = makeCoinSprite(R, dpr, skinKey());
+    silverSprite = makeCoinSprite(R, dpr, 'silver');
+    zodiacSprites = {};
+    faceSprites = {};
+    tarotSprites = {};
+    bgCanvas = makeBackground();
+    layoutHud();
+    layoutMenuUnit();
+  }
+
+  function layoutHud() {
+    if (!frameMode) return;
+    const s = screenRect;
+    hud.style.left = s.x + 'px';
+    hud.style.top = s.y + 'px';
+    hud.style.width = s.w + 'px';
+    hud.style.height = s.h + 'px';
+    hud.style.borderRadius = s.r + 'px';
+    hud.style.transformOrigin = `${s.w / 2}px ${s.h / 2}px`;
+    elBig.style.fontSize = Math.round(s.w * 0.45) + 'px';
+    elMsg.style.fontSize = Math.max(13, Math.round(s.w * 0.055)) + 'px';
+  }
+
+  // 메뉴 글자 크기 기준 (화면 가로의 1/100, 가로 화면에서는 너무 커지지 않게)
+  function layoutMenuUnit() {
+    const u = Math.min(W, H * 0.62) / 100;
+    hud.style.setProperty('--u', u.toFixed(2) + 'px');
+    hud.style.setProperty('--zh', Math.round(H) + 'px');   // 화면 높이: 동전 고르기 칸 크기를 화면에 맞추는 데 씀
+  }
+
+  // ───────────────────────── 그리기 준비 ─────────────────────────
+  const PALETTES = {
+    gold: {
+      edge: ['#ffd9a0', '#f08c12', '#8a4a00'], ridge: 'rgba(110,55,0,0.45)',
+      face: ['#ffcf7a', '#f7931a', '#d97a06', '#b35f00'], ring: 'rgba(140,70,0,0.5)', ringHi: 'rgba(255,235,200,0.6)',
+      sym: '$', symFill: '#fffaf0', symShadow: 'rgba(120,55,0,0.45)',
+    },
+    silver: {
+      edge: ['#ffffff', '#aab2bd', '#4d545e'], ridge: 'rgba(60,65,75,0.45)',
+      face: ['#ffffff', '#dfe3e8', '#a7afba', '#7d8691'], ring: 'rgba(70,75,85,0.5)', ringHi: 'rgba(255,255,255,0.7)',
+      sym: '₩', symFill: '#3b4350', symShadow: 'rgba(255,255,255,0.55)',
+    },
+  };
+
+  PALETTES.tarot = {
+    edge: ['#f6e3a1', '#c9a23a', '#5b4410'], ridge: 'rgba(70,50,0,0.5)',
+    face: ['#7b5cc9', '#45288f', '#2a1660', '#1a0d40'], ring: 'rgba(240,205,110,0.85)', ringHi: 'rgba(255,240,190,0.5)',
+    sym: '', symFill: '#f6d77a', symShadow: 'rgba(0,0,0,0.5)', rot: 0, stars: true,
+  };
+
+  // ── 내 코인 (로우-하이, 잔돈 맞추기에서 쓰는 동전). 모양만 다르고 크기·물리는 같다 ──
+  // 새 코인은 이 목록에 추가. unlock: 그 판 수만큼 하면 열리게 할 때 쓰는 값 (지금은 모두 0이라 처음부터 열려 있음)
+  const COIN_SKINS = [
+    { key: 'gold', name: '기본 금화', en: 'Gold coin', unlock: 0 },
+    { key: 'silver', name: '은화', en: 'Silver coin', unlock: 0 },
+    { key: 'sakura', name: '벚꽃', en: 'Cherry blossom', unlock: 0 },
+    { key: 'heart', name: '하트', en: 'Heart', unlock: 0 },
+    { key: 'paw', name: '고양이 발바닥', en: 'Cat paw', unlock: 0 },
+    { key: 'candy', name: '별사탕', en: 'Star candy', unlock: 0 },
+  ];
+  PALETTES.sakura = {
+    edge: ['#fff0f5', '#f5a8c3', '#b5547a'], ridge: 'rgba(150,60,100,0.35)',
+    face: ['#fff4f8', '#ffd6e4', '#f7b3cb', '#e48fb0'], ring: 'rgba(200,90,130,0.45)', ringHi: 'rgba(255,255,255,0.7)',
+    rot: 0, drawSym(g, r) {
+      for (let i = 0; i < 5; i++) {
+        g.save(); g.rotate((i / 5) * Math.PI * 2);
+        g.beginPath(); g.moveTo(0, 0);
+        g.bezierCurveTo(-r * 0.32, -r * 0.18, -r * 0.3, -r * 0.55, -r * 0.08, -r * 0.6);
+        g.lineTo(0, -r * 0.52); g.lineTo(r * 0.08, -r * 0.6);
+        g.bezierCurveTo(r * 0.3, -r * 0.55, r * 0.32, -r * 0.18, 0, 0);
+        g.fillStyle = '#ff8fb6'; g.fill(); g.strokeStyle = 'rgba(190,60,110,0.6)'; g.lineWidth = r * 0.025; g.stroke();
+        g.restore();
+      }
+      g.beginPath(); g.arc(0, 0, r * 0.12, 0, Math.PI * 2); g.fillStyle = '#ffe27a'; g.fill();
+      for (let i = 0; i < 5; i++) { const a = (i / 5 + 0.1) * Math.PI * 2; g.beginPath(); g.arc(Math.cos(a) * r * 0.2, Math.sin(a) * r * 0.2, r * 0.035, 0, Math.PI * 2); g.fillStyle = '#c9406f'; g.fill(); }
+    },
+  };
+  PALETTES.heart = {
+    edge: ['#ffd1dc', '#ff5c86', '#9e1840'], ridge: 'rgba(120,20,50,0.4)',
+    face: ['#ffb3c6', '#ff7a9c', '#ef4c78', '#c92e5a'], ring: 'rgba(255,230,240,0.6)', ringHi: 'rgba(255,255,255,0.7)',
+    rot: 0, drawSym(g, r) {
+      const s = r * 0.62;
+      g.beginPath(); g.moveTo(0, s * 0.75);
+      g.bezierCurveTo(-s * 1.25, -s * 0.1, -s * 0.6, -s * 1.05, 0, -s * 0.4);
+      g.bezierCurveTo(s * 0.6, -s * 1.05, s * 1.25, -s * 0.1, 0, s * 0.75);
+      g.fillStyle = '#fff4f7'; g.fill(); g.strokeStyle = 'rgba(150,20,60,0.45)'; g.lineWidth = r * 0.04; g.stroke();
+      g.beginPath(); g.ellipse(-s * 0.4, -s * 0.35, s * 0.14, s * 0.08, -0.7, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.9)'; g.fill();
+    },
+  };
+  PALETTES.paw = {
+    edge: ['#fff3e0', '#e9b27a', '#8a5a2e'], ridge: 'rgba(110,60,20,0.35)',
+    face: ['#fff8ee', '#ffe6c9', '#f5cfa3', '#e0b07e'], ring: 'rgba(160,100,50,0.4)', ringHi: 'rgba(255,255,255,0.7)',
+    rot: 0, drawSym(g, r) {
+      const pad = (x, y, rx, ry, rot) => { g.beginPath(); g.ellipse(x * r, y * r, rx * r, ry * r, rot, 0, Math.PI * 2); g.fill(); };
+      g.fillStyle = '#8a5235';
+      pad(0, 0.17, 0.28, 0.23, 0);
+      pad(-0.33, -0.13, 0.1, 0.13, -0.3); pad(-0.12, -0.33, 0.1, 0.13, -0.1); pad(0.12, -0.33, 0.1, 0.13, 0.1); pad(0.33, -0.13, 0.1, 0.13, 0.3);
+      g.fillStyle = '#f4a3b5';
+      pad(0, 0.2, 0.17, 0.13, 0);
+      pad(-0.33, -0.12, 0.055, 0.075, -0.3); pad(-0.12, -0.32, 0.055, 0.075, -0.1); pad(0.12, -0.32, 0.055, 0.075, 0.1); pad(0.33, -0.12, 0.055, 0.075, 0.3);
+    },
+  };
+  PALETTES.candy = {
+    edge: ['#f3ecff', '#b9a4f5', '#5f48a8'], ridge: 'rgba(80,60,150,0.35)',
+    face: ['#e8fff6', '#bdf2df', '#9be0cc', '#78c7b5'], ring: 'rgba(255,255,255,0.65)', ringHi: 'rgba(255,255,255,0.8)',
+    rot: 0, drawSym(g, r) {
+      const n = 5, R1 = r * 0.5, R2 = r * 0.27;
+      g.beginPath();
+      for (let i = 0; i < n * 2; i++) {
+        const a = -Math.PI / 2 + (i * Math.PI) / n, rr = i % 2 ? R2 : R1;
+        const x = Math.cos(a) * rr, y = Math.sin(a) * rr;
+        i ? g.lineTo(x, y) : g.moveTo(x, y);
+      }
+      g.closePath();
+      g.lineJoin = 'round'; g.lineWidth = r * 0.12; g.strokeStyle = '#ffd34d'; g.stroke();
+      g.fillStyle = '#ffd34d'; g.fill();
+      g.beginPath(); g.ellipse(-r * 0.12, -r * 0.14, r * 0.1, r * 0.06, -0.6, 0, Math.PI * 2); g.fillStyle = 'rgba(255,255,255,0.85)'; g.fill();
+      g.fillStyle = '#ff8fb6';
+      for (const [x, y] of [[-0.55, -0.3], [0.5, 0.35], [0.45, -0.45]]) { g.beginPath(); g.arc(x * r, y * r, r * 0.05, 0, Math.PI * 2); g.fill(); }
+    },
+  };
+  // ── 살아 움직이는 얼굴 코인 (그림 묶음 = faces/<id>/ 폴더, faces/index.js에 등록) ──
+  // 표정 하나 = 그림 파일 하나 (faces/<id>/<표정>.png). 여러 장면이면 정사각형 칸을 가로로 이어 붙인다.
+  // 장면 수는 (그림 가로 ÷ 세로)로 저절로 센다. 없는 표정은 비슷한 표정이나 기본(idle)으로 대신한다.
+  const FACE_EXPR_LIST = ['idle', 'look-left', 'look-right', 'nod', 'think', 'smirk', 'angry', 'blink',
+    'scared', 'hit', 'dizzy', 'win', 'sad', 'regret'];
+  const FACE_FALLBACK = { sad: 'regret', regret: 'sad', 'look-left': 'idle', 'look-right': 'idle' };
+  const FACE_FPS = { nod: 6, dizzy: 8, blink: 12, win: 3, sad: 2, regret: 2 };   // 그 밖의 여러 장면 표정은 초당 6장
+  const facePacks = {};   // id → { id, name, img: {표정: Image} }
+  for (const p of (window.FACE_PACKS || [])) {
+    const pack = facePacks[p.id] = { id: p.id, name: p.name, en: p.en, color: p.color || '#d9a441', img: {} };
+    for (const ex of FACE_EXPR_LIST) {
+      const im = new Image();
+      im.onload = () => { im.frames = Math.max(1, Math.round(im.naturalWidth / im.naturalHeight)); faceSprites = {}; };
+      im.onerror = () => { im.bad = true; };
+      im.src = `faces/${p.id}/${ex}.png`;
+      pack.img[ex] = im;
+    }
+  }
+  const packOf = key => (key && key.startsWith('pack:') ? facePacks[key.slice(5)] : null);
+  const readyImg = im => im && im.complete && !im.bad && im.naturalWidth > 0;
+  // 타로 카드 그림 (tarot-art/web/00~77.webp). 처음 쓸 때 불러오고, 못 불러오면 코드로 그린 그림을 쓴다
+  const cardImgs = [];
+  function cardImg(idx, onReady) {
+    let im = cardImgs[idx];
+    if (!im) {
+      im = cardImgs[idx] = new Image();
+      im.waiters = [];
+      im.onload = () => { const w = im.waiters; im.waiters = []; w.forEach(f => f()); };
+      im.onerror = () => { im.bad = true; };
+      im.src = `tarot-art/web/${String(idx).padStart(2, '0')}.webp`;
+    }
+    if (readyImg(im)) return im;
+    if (onReady && !im.bad) im.waiters.push(onReady);
+    return null;
+  }
+  function packImg(pack, ex) {
+    for (let e = ex, i = 0; e && i < 3; e = FACE_FALLBACK[e], i++) if (readyImg(pack.img[e])) return pack.img[e];
+    return readyImg(pack.img.idle) ? pack.img.idle : null;
+  }
+  // 얼굴 코인 바탕: 12지신처럼 색마다 밝은 곳→어두운 곳 그라데이션 (mixHex는 아래에 있지만 함수라 먼저 써도 됨)
+  const facePalette = col => [mixHex(col, 'w', 0.55), mixHex(col, 'w', 0.15), mixHex(col, 'b', 0.12), mixHex(col, 'b', 0.32)];
+  // CSS용 같은 바탕 (고르는 화면·결과 글씨의 아이콘)
+  const faceBgCss = col => { const f = facePalette(col); return `radial-gradient(circle at 35% 30%, ${f[0]}, ${f[1]} 40%, ${f[2]} 85%, ${f[3]})`; };
+  // 표정 그림의 한 장면을 동전 앞면(금색 테두리 안쪽)에 둥글게 오려 붙인 동전 그림
+  let faceSprites = {};
+  function faceSprite(pack, ex, f) {
+    const im = packImg(pack, ex);
+    if (!im) return null;
+    f %= im.frames || 1;
+    const k = pack.id + '|' + ex + '|' + f;
+    if (!faceSprites[k]) {
+      const pk = 'fp|' + k;
+      const fc = facePalette(pack.color);
+      PALETTES[pk] = {
+        edge: PALETTES.gold.edge, ridge: PALETTES.gold.ridge, face: fc,
+        ring: 'rgba(0,0,0,0)', ringHi: 'rgba(0,0,0,0)', rot: 0,
+        drawSym: (g, r) => {
+          // 배경을 지운 얼굴 그림을 색 동전 바탕 안쪽 고리 안에 넣고, 고리를 그 위에 다시 그려 동전에 새긴 느낌으로
+          const fw = im.naturalWidth / (im.frames || 1), fh = im.naturalHeight, rr = r * 0.8;
+          g.save(); g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2); g.clip();
+          g.drawImage(im, f * fw, 0, fw, fh, -rr * 1.05, -rr * 1.0, rr * 2.1, rr * 2.1);
+          g.restore();
+          g.beginPath(); g.arc(0, 0, rr, 0, Math.PI * 2);
+          g.strokeStyle = 'rgba(120,60,0,0.6)'; g.lineWidth = Math.max(0.8, r * 0.045); g.stroke();
+          g.beginPath(); g.arc(0, 0, rr, Math.PI * 0.9, Math.PI * 1.7);
+          g.strokeStyle = 'rgba(255,240,200,0.6)'; g.lineWidth = Math.max(0.5, r * 0.02); g.stroke();
+        },
+      };
+      faceSprites[k] = makeCoinSprite(R, dpr, pk);
+    }
+    return faceSprites[k];
+  }
+
+  // 얼굴 코인의 표정 고르기 (동전마다 따로)
+  const HIT_FACE = 0.3;       // 세게 부딪힌 뒤 힘든 얼굴을 보여 주는 시간(초)
+  const SCARED_HOLD = 0.5;    // 무서운 얼굴을 적어도 이만큼 유지(초)
+  // 평소 행동과 무게: look = 가까운 동전 쪽을 살펴봄 (곁에 없으면 좌우를 두리번거림)
+  const IDLE_ACTS = [['look', 0.32], ['idle', 0.16], ['nod', 0.14], ['think', 0.13], ['smirk', 0.13], ['angry', 0.12]];
+  let resultFaces = false;    // 결과가 떠 있는 동안: 화면 안 = 기뻐함 쪽, 밀려남 = 슬픔·아쉬움·화남을 번갈아
+  function nearestCoin(c, maxD) {
+    let best = null, bd = maxD;
+    for (const o of coins) {
+      if (o === c || o.layer !== c.layer) continue;
+      const d = Math.hypot(o.x - c.x, o.y - c.y);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+  function isScared(c) {
+    const fast = minDim * 1.6;   // 화면 짧은 변 × 1.6 / 초
+    if (Math.hypot(c.vx, c.vy) > fast) return true;
+    for (const o of coins) {
+      if (o === c || o.layer !== c.layer) continue;
+      const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy);
+      if (d > R * 5 || d < 1e-6) continue;
+      const closing = -((o.vx - c.vx) * dx + (o.vy - c.vy) * dy) / d;   // 다가오는 빠르기
+      if (closing > minDim * 1.2) return true;
+    }
+    return false;
+  }
+  const animFrame = (ex, t0, now) => Math.floor((now - t0) * (FACE_FPS[ex] || 6));
+  // 결과가 뜬 뒤에도 멈춰 있지 않고 표정을 계속 바꾼다
+  const WIN_ACTS = [['win', 0.55], ['nod', 0.2], ['smirk', 0.25]];          // 화면 안 (이김)
+  const LOSE_ACTS = [['sad', 1], ['regret', 1], ['angry', 1]];              // 밀려남 (짐)
+  function pickAct(acts, prev, near) {
+    const ok = acts.filter(([e]) => e !== prev);   // 같은 표정을 연달아 고르지 않음
+    let k = Math.random() * ok.reduce((t, a) => t + a[1], 0);
+    for (const [e, w] of ok) if ((k -= w) < 0) return e;
+    return ok.length ? ok[ok.length - 1][0] : acts[0][0];
+  }
+  // 표정 하나를 정해진 시간 동안 보여 주고, 끝나면 (가끔 눈을 깜빡인 뒤) 다음 표정으로
+  function cycleFace(c, acts, group, now, near) {
+    let b = c.beh;
+    if (!b || b.group !== group) b = null;
+    if (!b || now > b.until) {
+      if (b && b.ex !== 'blink' && Math.random() < 0.35) b = { group, ex: 'blink', last: b.ex, t0: now, until: now + 0.25 };
+      else {
+        const ex = pickAct(acts, b && (b.ex === 'blink' ? b.last : b.ex), near);
+        b = { group, ex, t0: now, until: now + (ex === 'nod' ? 1.0 : group === 'play' ? 1.2 + Math.random() * 1.8 : 1 + Math.random()),
+          target: ex === 'look' ? near : null };
+      }
+      c.beh = b;
+    }
+    if (b.ex === 'blink') {   // 반쯤 → 감음 → 반쯤
+      const f = Math.floor((now - b.t0) / 0.07);
+      return ['blink', f === 1 ? 1 : 0];
+    }
+    if (b.ex === 'look') {
+      // 살펴보는 동전이 얼굴의 왼쪽/오른쪽 어디에 있는지 (얼굴이 돌아간 만큼 따져서)
+      const o = b.target && coins.includes(b.target) ? b.target : nearestCoin(c, R * 3.5);
+      if (o) b.side = ((o.x - c.x) * Math.cos(c.ang || 0) + (o.y - c.y) * Math.sin(c.ang || 0)) < 0 ? 'look-left' : 'look-right';
+      else {
+        // 곁에 동전이 없으면 좌우를 번갈아 두리번거린다
+        if (!b.side) b.side = Math.random() < 0.5 ? 'look-left' : 'look-right';
+        if (now - b.t0 > (b.until - b.t0) / 2 && !b.swapped) { b.swapped = true; b.side = b.side === 'look-left' ? 'look-right' : 'look-left'; }
+      }
+      return [b.side, 0];
+    }
+    return [b.ex, animFrame(b.ex, b.t0, now)];
+  }
+  function faceState(c) {
+    const now = performance.now() / 1000;
+    if (state === 'stopped') {
+      if (resultFaces) return isOnScreen(c) ? cycleFace(c, WIN_ACTS, 'win', now) : cycleFace(c, LOSE_ACTS, 'lose', now);
+      return ['dizzy', animFrame('dizzy', 0, now + (c.x % 3))];
+    }
+    if (now - (c.hitT || -9) < HIT_FACE) return ['hit', animFrame('hit', c.hitT, now)];
+    if (isScared(c)) c.scaredT = now;
+    if (now - (c.scaredT || -9) < SCARED_HOLD) return ['scared', animFrame('scared', c.scaredT, now)];
+    const near = !c.beh || now > c.beh.until ? nearestCoin(c, R * 3.5) : null;
+    return cycleFace(c, IDLE_ACTS, 'play', now, near);
+  }
+  function faceSpriteOf(c, pack) {
+    const [ex, f] = faceState(c);
+    return faceSprite(pack, ex, f);
+  }
+  const unlockedSkins = () => COIN_SKINS.filter(c => (settings.rounds || 0) >= c.unlock);
+  if (settings.coin === 'face' || String(settings.coin).startsWith('pack:')) settings.coin = 'gold';   // 얼굴 코인은 동전 대결 전용이 됨
+  const skinKey = () => (unlockedSkins().some(c => c.key === settings.coin) ? settings.coin : 'gold');
+
+  // ── 동전 대결: 12지신 동전 (동물마다 다른 색) ──
+  const ZODIAC = [
+    ['쥐', '子', '#a0a8b4'], ['소', '丑', '#9c6b4a'], ['호랑이', '寅', '#f39a1d'], ['토끼', '卯', '#f49ac1'],
+    ['용', '辰', '#3cc46b'], ['뱀', '巳', '#1fb5a8'], ['말', '午', '#e0483b'], ['양', '未', '#efe6cf'],
+    ['원숭이', '申', '#f2cf3a'], ['닭', '酉', '#9b6bd6'], ['개', '戌', '#4a8fe0'], ['돼지', '亥', '#f5b48a'],
+  ].map(([ko, hanja, color]) => ({ ko, hanja, color }));
+  // 사람 수 → 한 사람 동전 수 (전체 20~27개)
+  const ZODIAC_PER = { 2: 12, 3: 8, 4: 6, 5: 5, 6: 4, 7: 3, 8: 3, 9: 3, 10: 2, 11: 2, 12: 2 };
+  function mixHex(hex, to, k) {
+    const n = parseInt(hex.slice(1), 16), t = to === 'w' ? 255 : 0;
+    const ch = sh => Math.round(((n >> sh) & 255) * (1 - k) + t * k);
+    return `rgb(${ch(16)},${ch(8)},${ch(0)})`;
+  }
+  ZODIAC.forEach((z, i) => {
+    PALETTES['z' + i] = {
+      // 테두리는 기존 금화와 같은 금색 톱니 테두리, 안쪽만 동물 색
+      edge: PALETTES.gold.edge, ridge: PALETTES.gold.ridge,
+      face: [mixHex(z.color, 'w', 0.55), mixHex(z.color, 'w', 0.15), mixHex(z.color, 'b', 0.12), mixHex(z.color, 'b', 0.32)],
+      ring: 'rgba(140,70,0,0.55)', ringHi: 'rgba(255,235,200,0.6)', sym: '', zodiac: i, rot: 0,
+    };
+  });
+
+  // 12지신 얼굴 그리기: g = 2D 컨텍스트, (0,0) 가운데, s = 얼굴 반지름
+  function drawZodiacFace(g, i, s) {
+    const OL = 'rgba(45,28,18,0.9)';
+    g.save();
+    g.lineJoin = 'round'; g.lineCap = 'round';
+    g.lineWidth = Math.max(0.6, s * 0.06);
+    const P = (x, y) => [x * s, y * s];
+    const circ = (x, y, r, fill, stroke = true) => { g.beginPath(); g.arc(x * s, y * s, r * s, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = OL; g.stroke(); } };
+    const ell = (x, y, rx, ry, rot, fill, stroke = true) => { g.beginPath(); g.ellipse(x * s, y * s, rx * s, ry * s, rot, 0, Math.PI * 2); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = OL; g.stroke(); } };
+    const poly = (pts, fill, stroke = true) => { g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s))); g.closePath(); g.fillStyle = fill; g.fill(); if (stroke) { g.strokeStyle = OL; g.stroke(); } };
+    const line = (pts, col = OL, w) => { g.beginPath(); pts.forEach(([x, y], k) => (k ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s))); g.strokeStyle = col; if (w) g.lineWidth = w * s; g.stroke(); g.lineWidth = Math.max(0.6, s * 0.06); };
+    const eyes = (y = -0.05, dx = 0.27, r = 0.1) => { for (const d of [-1, 1]) { circ(d * dx, y, r, '#1d1410', false); circ(d * dx + r * 0.35, y - r * 0.35, r * 0.35, '#fff', false); } };
+    const cheeks = (y = 0.22, dx = 0.45, col = 'rgba(255,120,140,0.45)') => { for (const d of [-1, 1]) ell(d * dx, y, 0.13, 0.08, 0, col, false); };
+    const smile = (y = 0.45, w = 0.14) => { g.beginPath(); g.moveTo(-w * s, y * s); g.quadraticCurveTo(-w / 2 * s, (y + 0.1) * s, 0, y * s); g.quadraticCurveTo(w / 2 * s, (y + 0.1) * s, w * s, y * s); g.strokeStyle = OL; g.stroke(); };
+    switch (i) {
+      case 0: // 쥐: 둥근 큰 귀, 분홍 코, 수염
+        for (const d of [-1, 1]) { circ(d * 0.6, -0.55, 0.4, '#9aa0aa'); circ(d * 0.6, -0.55, 0.24, '#f4a7b9', false); }
+        ell(0, 0.12, 0.72, 0.68, 0, '#b4bac3');
+        eyes(-0.02, 0.26); cheeks(0.25, 0.45);
+        circ(0, 0.3, 0.1, '#f07893');
+        for (const d of [-1, 1]) { line([[d * 0.18, 0.32], [d * 0.7, 0.2]]); line([[d * 0.18, 0.38], [d * 0.7, 0.42]]); }
+        break;
+      case 1: // 소: 뿔, 옆으로 난 귀, 분홍 주둥이, 얼룩
+        for (const d of [-1, 1]) { poly([[d * 0.3, -0.55], [d * 0.85, -0.95], [d * 0.62, -0.5]], '#f3e3b5'); ell(d * 0.82, -0.3, 0.26, 0.13, d * 0.35, '#7a4b2c'); }
+        ell(0, 0.08, 0.66, 0.72, 0, '#f6efe4');
+        g.save(); g.beginPath(); g.ellipse(0, 0.08 * s, 0.66 * s, 0.72 * s, 0, 0, Math.PI * 2); g.clip();
+        ell(-0.45, -0.35, 0.35, 0.3, 0.4, '#7a4b2c', false); g.restore();
+        ell(0, 0.08, 0.66, 0.72, 0, 'rgba(0,0,0,0)');
+        eyes(-0.1, 0.27);
+        ell(0, 0.48, 0.5, 0.3, 0, '#f6b3b3');
+        for (const d of [-1, 1]) ell(d * 0.18, 0.47, 0.07, 0.1, 0, '#8a4b4b', false);
+        break;
+      case 2: // 호랑이: 줄무늬, 흰 주둥이
+        for (const d of [-1, 1]) { circ(d * 0.58, -0.58, 0.24, '#f39a1d'); circ(d * 0.58, -0.58, 0.12, '#3a2414', false); }
+        circ(0, 0.05, 0.78, '#f7a531');
+        for (const [x, y, w, h, r] of [[0, -0.6, 0.07, 0.17, 0], [-0.2, -0.55, 0.06, 0.13, -0.3], [0.2, -0.55, 0.06, 0.13, 0.3]]) ell(x, y, w, h, r, '#3a2414', false);
+        for (const d of [-1, 1]) { ell(d * 0.68, 0.0, 0.14, 0.05, d * 0.2, '#3a2414', false); ell(d * 0.66, 0.18, 0.12, 0.045, -d * 0.1, '#3a2414', false); }
+        for (const d of [-1, 1]) circ(d * 0.17, 0.36, 0.22, '#fff6e6', false);
+        eyes(-0.12, 0.28);
+        poly([[-0.1, 0.2], [0.1, 0.2], [0, 0.31]], '#d0505a', false);
+        smile(0.42, 0.12);
+        break;
+      case 3: // 토끼: 긴 귀
+        for (const d of [-1, 1]) { ell(d * 0.27, -0.62, 0.17, 0.46, d * 0.12, '#fbf7f8'); ell(d * 0.27, -0.6, 0.08, 0.32, d * 0.12, '#f7aac2', false); }
+        ell(0, 0.25, 0.66, 0.6, 0, '#fbf7f8');
+        eyes(0.15, 0.26); cheeks(0.4, 0.42);
+        poly([[-0.08, 0.36], [0.08, 0.36], [0, 0.44]], '#f07893', false);
+        line([[0, 0.44], [0, 0.5]]); smile(0.52, 0.1);
+        break;
+      case 4: // 용: 뿔, 큰 주둥이, 수염
+        for (const d of [-1, 1]) { poly([[d * 0.22, -0.5], [d * 0.55, -1.0], [d * 0.45, -0.45]], '#ffd34d'); }
+        poly([[-0.1, -0.68], [0, -0.85], [0.1, -0.68]], '#2c9e55');
+        ell(0, -0.05, 0.62, 0.6, 0, '#3cc46b');
+        ell(0, 0.42, 0.55, 0.36, 0, '#8fe0a7');
+        for (const d of [-1, 1]) ell(d * 0.17, 0.35, 0.06, 0.04, 0, '#1d5c33', false);
+        for (const d of [-1, 1]) { circ(d * 0.27, -0.2, 0.15, '#fff8c8'); circ(d * 0.27, -0.2, 0.07, '#1d1410', false); }
+        for (const d of [-1, 1]) { g.beginPath(); g.moveTo(d * 0.5 * s, 0.38 * s); g.quadraticCurveTo(d * 0.95 * s, 0.3 * s, d * 0.85 * s, 0.75 * s); g.strokeStyle = '#ff8a2a'; g.lineWidth = 0.07 * s; g.stroke(); g.lineWidth = Math.max(0.6, s * 0.06); }
+        smile(0.6, 0.2);
+        break;
+      case 5: // 뱀: 갸름한 머리, 혀, 무늬
+        line([[0, 0.72], [0, 0.95]], '#e0303a', 0.06); line([[0, 0.95], [-0.1, 1.05]], '#e0303a', 0.05); line([[0, 0.95], [0.1, 1.05]], '#e0303a', 0.05);
+        ell(0, 0.05, 0.6, 0.72, 0, '#2fc4b4');
+        for (const [x, y] of [[0, -0.5], [-0.22, -0.32], [0.22, -0.32]]) poly([[x, y - 0.1], [x + 0.08, y], [x, y + 0.1], [x - 0.08, y]], '#178a7e', false);
+        for (const d of [-1, 1]) { circ(d * 0.25, 0.0, 0.16, '#fffbe0'); ell(d * 0.25, 0.0, 0.05, 0.12, 0, '#1d1410', false); }
+        for (const d of [-1, 1]) circ(d * 0.1, 0.42, 0.03, '#0f5e56', false);
+        smile(0.58, 0.2);
+        break;
+      case 6: // 말: 긴 얼굴, 갈기, 흰 줄
+        for (const d of [-1, 1]) poly([[d * 0.18, -0.6], [d * 0.38, -0.98], [d * 0.45, -0.52]], '#a0623a');
+        ell(0, 0.05, 0.48, 0.82, 0, '#b8743f');
+        poly([[-0.05, -0.75], [0.05, -0.75], [0.08, 0.15], [-0.08, 0.15]], '#fff3e0', false);
+        for (const [x, y, r] of [[-0.12, -0.72, 0.15], [0.08, -0.76, 0.14], [-0.3, -0.6, 0.12]]) circ(x, y, r, '#4a2a16', false);
+        for (const d of [-1, 1]) circ(d * 0.26, -0.2, 0.08, '#1d1410', false);
+        for (const d of [-1, 1]) circ(d * 0.26 + 0.03, -0.23, 0.03, '#fff', false);
+        ell(0, 0.6, 0.36, 0.27, 0, '#e3b48a');
+        for (const d of [-1, 1]) ell(d * 0.14, 0.58, 0.05, 0.08, 0, '#5a3420', false);
+        break;
+      case 7: // 양: 복슬 털, 말린 뿔
+        for (let k = 0; k < 9; k++) { const a = Math.PI * (1.05 + (k / 8) * 0.9); circ(Math.cos(a) * 0.6, Math.sin(a) * 0.55 - 0.05, 0.24, '#ffffff'); }
+        for (const d of [-1, 1]) { circ(d * 0.62, 0.05, 0.2, '#d8c39a'); circ(d * 0.62, 0.05, 0.09, '#b39a6a', false); }
+        ell(0, 0.18, 0.42, 0.52, 0, '#f3dfc0');
+        for (let k = -1; k <= 1; k++) circ(k * 0.18, -0.38, 0.16, '#ffffff');
+        eyes(0.1, 0.18, 0.08); cheeks(0.35, 0.3);
+        poly([[-0.07, 0.4], [0.07, 0.4], [0, 0.47]], '#8a5a4a', false); smile(0.53, 0.09);
+        break;
+      case 8: // 원숭이: 큰 귀, 하트 모양 얼굴
+        for (const d of [-1, 1]) { circ(d * 0.8, 0.02, 0.26, '#9a6233'); circ(d * 0.8, 0.02, 0.14, '#f2c99a', false); }
+        circ(0, 0.02, 0.74, '#9a6233');
+        for (const d of [-1, 1]) circ(d * 0.2, -0.05, 0.3, '#f2c99a', false);
+        ell(0, 0.35, 0.46, 0.33, 0, '#f2c99a', false);
+        eyes(-0.05, 0.2, 0.09);
+        for (const d of [-1, 1]) circ(d * 0.06, 0.25, 0.025, '#5a3420', false);
+        smile(0.42, 0.18);
+        break;
+      case 9: // 닭: 볏, 부리, 턱볏
+        for (const [x, y, r] of [[-0.24, -0.72, 0.17], [0, -0.82, 0.2], [0.24, -0.72, 0.17]]) circ(x, y, r, '#e0303a');
+        circ(0, 0.05, 0.7, '#fffdf7');
+        eyes(-0.12, 0.27);
+        ell(0, 0.48, 0.1, 0.16, 0, '#e0303a');
+        poly([[-0.17, 0.18], [0.17, 0.18], [0, 0.4]], '#ffb21a');
+        line([[-0.15, 0.25], [0.15, 0.25]]);
+        cheeks(0.22, 0.45);
+        break;
+      case 10: // 개: 늘어진 귀, 흰 주둥이, 혀
+        circ(0, 0.05, 0.7, '#e2b072');
+        for (const d of [-1, 1]) ell(d * 0.68, -0.05, 0.2, 0.42, d * -0.35, '#8a5a2e');
+        ell(0.3, -0.25, 0.18, 0.15, 0, '#8a5a2e', false);
+        ell(0, 0.4, 0.44, 0.32, 0, '#fff7ea');
+        eyes(-0.12, 0.27);
+        ell(0, 0.27, 0.13, 0.09, 0, '#2a1a12', false);
+        line([[0, 0.34], [0, 0.44]]); smile(0.44, 0.13);
+        ell(0, 0.55, 0.08, 0.1, 0, '#f07893');
+        break;
+      default: // 돼지: 세모 귀, 큰 코
+        for (const d of [-1, 1]) poly([[d * 0.3, -0.58], [d * 0.72, -0.82], [d * 0.68, -0.35]], '#f28fa6');
+        circ(0, 0.05, 0.76, '#f7b4c3');
+        eyes(-0.15, 0.3); cheeks(0.25, 0.52, 'rgba(240,90,120,0.35)');
+        ell(0, 0.3, 0.32, 0.23, 0, '#f28fa6');
+        for (const d of [-1, 1]) ell(d * 0.11, 0.3, 0.06, 0.1, 0, '#a8495f', false);
+        smile(0.62, 0.12);
+    }
+    g.restore();
+  }
+
+  // 메뉴와 결과 글씨에 넣을 동물 얼굴 그림 (동그란 동전 바탕 포함)
+  const faceUrls = {};
+  function zodiacIcon(i) {
+    if (!faceUrls[i]) {
+      const px = 96, cv = document.createElement('canvas'); cv.width = cv.height = px;
+      const g = cv.getContext('2d');
+      const c0 = px / 2, rr = px * 0.48;
+      const eg = g.createLinearGradient(0, 0, px, px);
+      PALETTES.gold.edge.forEach((col, k) => eg.addColorStop([0, 0.45, 1][k], col));
+      g.beginPath(); g.arc(c0, c0, rr, 0, Math.PI * 2); g.fillStyle = eg; g.fill();
+      g.strokeStyle = PALETTES.gold.ridge; g.lineWidth = px * 0.012;
+      for (let k = 0; k < 48; k++) { const a = (k / 48) * Math.PI * 2; g.beginPath(); g.moveTo(c0 + Math.cos(a) * rr * 0.9, c0 + Math.sin(a) * rr * 0.9); g.lineTo(c0 + Math.cos(a) * rr * 0.99, c0 + Math.sin(a) * rr * 0.99); g.stroke(); }
+      const fg = g.createRadialGradient(c0 - rr * 0.35, c0 - rr * 0.4, rr * 0.1, c0, c0, rr * 0.86);
+      PALETTES['z' + i].face.forEach((col, k) => fg.addColorStop([0, 0.4, 0.85, 1][k], col));
+      g.beginPath(); g.arc(c0, c0, rr * 0.86, 0, Math.PI * 2); g.fillStyle = fg; g.fill();
+      g.translate(px / 2, px / 2); drawZodiacFace(g, i, px * 0.29);
+      faceUrls[i] = cv.toDataURL();
+    }
+    return `<img class="zi" src="${faceUrls[i]}" alt="${ZODIAC[i].ko}">`;
+  }
+
+  const nm = o => (o ? tr(o.name, o.en || o.name) : '');   // 목록 항목의 이름 (한국어 name, 영어 en)
+  // ── 동전 대결에 쓰는 코인 종류. 한 판에는 한 종류만 쓴다. 새 종류(로봇, 동물, 귀신 …)는 이 목록에 추가 ──
+  // items(): 고를 수 있는(모은) 코인 id 목록. 12지신은 0~11, 얼굴 코인은 'pack:<id>'
+  const BATTLE_SETS = [
+    { key: 'zodiac', name: '12지신', en: 'Zodiac', items: () => ZODIAC.map((z, i) => i) },
+    { key: 'face', name: '얼굴 코인', en: 'Face coins', items: () => Object.keys(facePacks).map(id => 'pack:' + id) },
+  ];
+  const battleSet = () => BATTLE_SETS.find(b => b.key === settings.battleSet) || BATTLE_SETS[0];
+  const playerName = id => (typeof id === 'string' ? nm(packOf(id) || { name: id }) : tr(ZODIAC[id].ko, ZODIAC_EN[id]));
+  const ZODIAC_EN = ['Rat', 'Ox', 'Tiger', 'Rabbit', 'Dragon', 'Snake', 'Horse', 'Goat', 'Monkey', 'Rooster', 'Dog', 'Pig'];
+  // 고르는 화면·내 코인에서 쓰는 살아 있는 얼굴 아이콘 (고르지 않아도 계속 표정이 바뀜)
+  const liveFaceIcon = (id, name) => `<canvas class="zi face live" data-pack="${id}" width="128" height="128" aria-label="${name}"></canvas>`;
+  // 고르는 재미를 위해 평소 표정에 더해 기쁨·무서움·슬픔 같은 인상도 가끔 보여 준다
+  const PREVIEW_ACTS = IDLE_ACTS.concat([['win', 0.08], ['scared', 0.06], ['sad', 0.05], ['regret', 0.05], ['hit', 0.04], ['dizzy', 0.05]]);
+  let liveIconsOn = false;
+  function animateFaceIcons() {
+    const list = [...document.querySelectorAll('canvas.zi.live')].filter(cv => cv.offsetParent);
+    if (!list.length) { liveIconsOn = false; return; }
+    const now = performance.now() / 1000;
+    for (const cv of list) {
+      const pack = facePacks[cv.dataset.pack];
+      if (!pack) continue;
+      // 아이콘마다 따로 노는 가짜 동전 (곁에 동전이 없으니 둘러보기는 좌우 두리번)
+      const c = cv._c || (cv._c = { x: -1e9, y: -1e9, vx: 0, vy: 0, ang: 0, layer: -1 });
+      const [ex, f] = cycleFace(c, PREVIEW_ACTS, 'preview', now, null);
+      const im = packImg(pack, ex);
+      if (!im) continue;
+      const fr = f % (im.frames || 1), key = ex + fr + im.src;
+      if (cv._k === key) continue;
+      cv._k = key;
+      const g = cv.getContext('2d'), fw = im.naturalWidth / (im.frames || 1);
+      const W2 = cv.width, fc = facePalette(pack.color);
+      g.clearRect(0, 0, W2, W2);
+      const bg = g.createRadialGradient(W2 * 0.35, W2 * 0.3, W2 * 0.05, W2 / 2, W2 / 2, W2 / 2);
+      fc.forEach((col, k) => bg.addColorStop([0, 0.4, 0.85, 1][k], col));
+      g.fillStyle = bg; g.fillRect(0, 0, W2, W2);
+      g.drawImage(im, fr * fw, 0, fw, im.naturalHeight, W2 * 0.06, W2 * 0.08, W2 * 0.88, W2 * 0.88);
+    }
+    requestAnimationFrame(animateFaceIcons);
+  }
+  function startFaceIcons() { if (!liveIconsOn) { liveIconsOn = true; requestAnimationFrame(animateFaceIcons); } }
+  const playerIcon = id => (typeof id === 'string'
+    ? `<img class="zi face" src="faces/${id.slice(5)}/idle.png" style="background:${faceBgCss(packOf(id).color)}" alt="${playerName(id)}">` : zodiacIcon(id));
+
+  function makeCoinSprite(r, scale, kind, symText) {
+    const pal = PALETTES[kind] || PALETTES.gold;   // 얼굴 코인(pack:)의 바탕 그림은 금화
+    const pad = Math.ceil(r * 0.3);
+    const size = Math.ceil((r * 2 + pad * 2) * scale);
+    // 세 겹으로 그린다: 바탕(그림자·테두리·앞면, 고정) / 무늬(회전) / 반짝임(고정)
+    const layer = () => { const c = document.createElement('canvas'); c.width = c.height = size; const x = c.getContext('2d'); x.scale(scale, scale); return [c, x]; };
+    const [cv, g0] = layer(), [symCv, gs] = layer(), [glossCv, gg] = layer();
+    let g = g0;
+    const cx = r + pad, cy = r + pad;
+
+    // 그림자
+    g.beginPath();
+    g.arc(cx + r * 0.08, cy + r * 0.12, r, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(0,0,0,0.35)';
+    g.filter = 'blur(' + Math.max(1, r * 0.08) + 'px)';
+    g.fill();
+    g.filter = 'none';
+
+    // 테두리(옆면) — 비트코인처럼 주황빛 금색
+    let grad = g.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    grad.addColorStop(0, pal.edge[0]);
+    grad.addColorStop(0.45, pal.edge[1]);
+    grad.addColorStop(1, pal.edge[2]);
+    g.beginPath();
+    g.arc(cx, cy, r, 0, Math.PI * 2);
+    g.fillStyle = grad;
+    g.fill();
+
+    // 톱니 무늬
+    g.strokeStyle = pal.ridge;
+    g.lineWidth = Math.max(0.5, r * 0.02);
+    const ridges = 90;
+    for (let i = 0; i < ridges; i++) {
+      const a = (i / ridges) * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(cx + Math.cos(a) * r * 0.92, cy + Math.sin(a) * r * 0.92);
+      g.lineTo(cx + Math.cos(a) * r * 0.99, cy + Math.sin(a) * r * 0.99);
+      g.stroke();
+    }
+
+    // 앞면
+    grad = g.createRadialGradient(cx - r * 0.35, cy - r * 0.4, r * 0.1, cx, cy, r * 0.9);
+    grad.addColorStop(0, pal.face[0]);
+    grad.addColorStop(0.4, pal.face[1]);
+    grad.addColorStop(0.85, pal.face[2]);
+    grad.addColorStop(1, pal.face[3]);
+    g.beginPath();
+    g.arc(cx, cy, r * 0.88, 0, Math.PI * 2);
+    g.fillStyle = grad;
+    g.fill();
+
+    // 안쪽 고리
+    g.beginPath();
+    g.arc(cx, cy, r * 0.76, 0, Math.PI * 2);
+    g.strokeStyle = pal.ring;
+    g.lineWidth = Math.max(0.6, r * 0.035);
+    g.stroke();
+    g.beginPath();
+    g.arc(cx - r * 0.01, cy - r * 0.015, r * 0.76, Math.PI * 0.9, Math.PI * 1.7);
+    g.strokeStyle = pal.ringHi;
+    g.lineWidth = Math.max(0.5, r * 0.02);
+    g.stroke();
+
+    // $ 표시 (비트코인 로고처럼 살짝 기울임) — 동전이 돌면 같이 도는 층
+    g = gs;
+    g.save();
+    g.translate(cx, cy);
+    g.rotate(pal.rot === undefined ? 0.24 : pal.rot);
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    const sym = symText || pal.sym;
+    if (pal.drawSym) {
+      pal.drawSym(g, r);   // 내 코인: 직접 그린 무늬
+    } else if (pal.zodiac !== undefined) {
+      // 12지신 동전: 가운데에 직접 그린 동물 얼굴
+      drawZodiacFace(g, pal.zodiac, r * 0.62);
+    } else if (pal.stars) {
+      // 타로 동전: 테두리 안쪽에 작은 별 장식, 가운데에 로마 숫자
+      g.fillStyle = 'rgba(246,215,122,0.75)';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * Math.PI * 2;
+        g.beginPath();
+        g.arc(Math.cos(a) * r * 0.64, Math.sin(a) * r * 0.64, r * (i % 3 === 0 ? 0.045 : 0.025), 0, Math.PI * 2);
+        g.fill();
+      }
+      const fs = Math.min(r * 0.82, (r * 1.05) / Math.max(1, sym.length * 0.55));
+      g.font = `700 ${fs}px Georgia, "Times New Roman", serif`;
+      g.fillStyle = pal.symShadow;
+      g.fillText(sym, r * 0.03, r * 0.06);
+      g.fillStyle = pal.symFill;
+      g.fillText(sym, 0, r * 0.03);
+    } else {
+      g.font = `900 ${r * 1.15}px "Arial Black", "Segoe UI", system-ui, sans-serif`;
+      g.fillStyle = pal.symShadow;
+      g.fillText(sym, r * 0.03, r * 0.07);
+      g.fillStyle = pal.symFill;
+      g.fillText(sym, 0, r * 0.04);
+    }
+    g.restore();
+
+    // 반짝임 (빛은 늘 같은 쪽에서 오므로 돌지 않음)
+    g = gg;
+    g.beginPath();
+    g.ellipse(cx - r * 0.38, cy - r * 0.45, r * 0.3, r * 0.13, -0.6, 0, Math.PI * 2);
+    g.fillStyle = 'rgba(255,255,255,0.28)';
+    g.fill();
+
+    return { canvas: cv, sym: symCv, gloss: glossCv, half: r + pad };
+  }
+
+  // 동전 그리기: (x, y) 가운데, h = 그림 반 크기, ang = 회전 각도
+  function drawCoinSprite(sp, x, y, h, ang) {
+    ctx.drawImage(sp.canvas, x - h, y - h, h * 2, h * 2);
+    if (ang) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(ang);
+      ctx.drawImage(sp.sym, -h, -h, h * 2, h * 2);
+      ctx.restore();
+    } else ctx.drawImage(sp.sym, x - h, y - h, h * 2, h * 2);
+    ctx.drawImage(sp.gloss, x - h, y - h, h * 2, h * 2);
+  }
+
+  // ── 배경화면 (설정 > 배경화면에서 고름. 새 배경은 이 목록에 추가) ──
+  const BACKGROUNDS = [
+    { key: 'felt', name: '초록 펠트', en: 'Green felt', draw(g, w, h, k) {
+      const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, Math.hypot(w, h) / 2);
+      grad.addColorStop(0, '#1b6b4c'); grad.addColorStop(1, '#082a1f');
+      g.fillStyle = grad; g.fillRect(0, 0, w, h);
+      const n = Math.round((w * h) / 900);   // 천 질감
+      for (let i = 0; i < n; i++) {
+        g.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.05)';
+        g.fillRect(Math.random() * w, Math.random() * h, 1.5 * k, 1.5 * k);
+      }
+    } },
+    { key: 'wood', name: '원목 테이블', en: 'Wooden table', draw(g, w, h, k) {
+      g.fillStyle = '#8a5a32'; g.fillRect(0, 0, w, h);
+      const pw = Math.max(40 * k, w / 5);   // 세로 널빤지
+      for (let x = 0, p = 0; x < w; x += pw, p++) {
+        const tone = ['#9a6538', '#8c5a30', '#a26c3d', '#93603a'][p % 4];
+        g.fillStyle = tone; g.fillRect(x, 0, pw, h);
+        // 나뭇결
+        g.lineWidth = Math.max(1, 1.2 * k);
+        for (let l = 0; l < 9; l++) {
+          const x0 = x + pw * (0.08 + Math.random() * 0.84), amp = pw * (0.02 + Math.random() * 0.05), fr = 0.002 + Math.random() * 0.004, ph = Math.random() * 6;
+          g.strokeStyle = Math.random() < 0.5 ? 'rgba(60,30,10,0.18)' : 'rgba(255,220,170,0.08)';
+          g.beginPath();
+          for (let y = 0; y <= h; y += 6 * k) { const xx = x0 + Math.sin(y * fr / k + ph) * amp; y ? g.lineTo(xx, y) : g.moveTo(xx, y); }
+          g.stroke();
+        }
+        // 옹이 하나쯤
+        if (Math.random() < 0.6) {
+          const kx = x + pw * (0.3 + Math.random() * 0.4), ky = Math.random() * h;
+          g.fillStyle = 'rgba(70,35,12,0.35)'; g.beginPath(); g.ellipse(kx, ky, pw * 0.07, pw * 0.13, 0, 0, Math.PI * 2); g.fill();
+        }
+        g.fillStyle = 'rgba(40,20,5,0.55)'; g.fillRect(x, 0, Math.max(1, 1.5 * k), h);   // 널빤지 사이 틈
+      }
+      const v = g.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.2, w / 2, h / 2, Math.hypot(w, h) / 2);
+      v.addColorStop(0, 'rgba(255,230,190,0.12)'); v.addColorStop(1, 'rgba(30,12,0,0.5)');
+      g.fillStyle = v; g.fillRect(0, 0, w, h);
+    } },
+    { key: 'night', name: '밤하늘', en: 'Night sky', draw(g, w, h, k) {
+      const grad = g.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, '#0b1033'); grad.addColorStop(0.6, '#1a1850'); grad.addColorStop(1, '#2b1f5c');
+      g.fillStyle = grad; g.fillRect(0, 0, w, h);
+      // 은하수 빛
+      const neb = g.createRadialGradient(w * 0.3, h * 0.35, 0, w * 0.3, h * 0.35, Math.max(w, h) * 0.6);
+      neb.addColorStop(0, 'rgba(140,120,255,0.18)'); neb.addColorStop(1, 'rgba(140,120,255,0)');
+      g.fillStyle = neb; g.fillRect(0, 0, w, h);
+      const n = Math.round((w * h) / (2600 * k * k));
+      for (let i = 0; i < n; i++) {
+        const r = (Math.random() < 0.08 ? 1.6 : 0.4 + Math.random() * 0.8) * k;
+        g.fillStyle = `rgba(255,${235 + Math.random() * 20 | 0},${200 + Math.random() * 55 | 0},${0.4 + Math.random() * 0.6})`;
+        g.beginPath(); g.arc(Math.random() * w, Math.random() * h, r, 0, Math.PI * 2); g.fill();
+      }
+      // 반짝이는 큰 별 몇 개
+      for (let i = 0; i < 6; i++) {
+        const x = Math.random() * w, y = Math.random() * h, r = (4 + Math.random() * 4) * k;
+        g.fillStyle = 'rgba(255,245,210,0.85)';
+        g.beginPath(); g.moveTo(x, y - r); g.quadraticCurveTo(x, y, x + r, y); g.quadraticCurveTo(x, y, x, y + r); g.quadraticCurveTo(x, y, x - r, y); g.quadraticCurveTo(x, y, x, y - r); g.fill();
+      }
+      // 초승달
+      const mr = Math.min(w, h) * 0.07, mx = w * 0.82, my = h * 0.12;
+      g.save(); g.shadowColor = 'rgba(255,240,190,0.6)'; g.shadowBlur = mr * 0.8;
+      g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.arc(mx + mr * 0.45, my - mr * 0.2, mr * 0.85, 0, Math.PI * 2, true);
+      g.fillStyle = '#fff1c2'; g.fill('evenodd'); g.restore();
+    } },
+  ];
+  const bgOf = key => BACKGROUNDS.find(b => b.key === key) || BACKGROUNDS[0];
+  function makeBackground(key = settings.bg, w = W, h = H, scale = dpr) {
+    const cv = document.createElement('canvas');
+    cv.width = Math.round(w * scale);
+    cv.height = Math.round(h * scale);
+    bgOf(key).draw(cv.getContext('2d'), cv.width, cv.height, scale);
+    return cv;
+  }
+
+  // ───────────────────────── 동전 배치 ─────────────────────────
+  // 동전마다 바닥과 닿는 상태가 조금씩 달라서 같은 흔들림에도 다르게 움직인다
+  function makeCoin(x, y) {
+    return { x, y, vx: 0, vy: 0, ang: Math.random() * Math.PI * 2, w: 0, fric: randFric(), fly: false };
+  }
+
+  function placeCoins() {
+    coins = [];
+    const margin = R * 1.02;
+    const minGap = R * 2.1;
+    let tries = 0;
+    while (coins.length < settings.coins && tries < 6000) {
+      tries++;
+      const x = viewX + margin + Math.random() * Math.max(0, W - margin * 2);
+      const y = viewY + margin + Math.random() * Math.max(0, H - margin * 2);
+      if (coins.every(c => Math.hypot(c.x - x, c.y - y) >= minGap)) coins.push(makeCoin(x, y));
+    }
+    if (coins.length < settings.coins) {
+      // 동전이 커서 무작위로 자리가 안 나면: 화면을 칸으로 나눠 섞어서 배치
+      coins = [];
+      let cols = Math.max(1, Math.floor((W - 2 * margin) / minGap) + 1);
+      let rows = Math.max(1, Math.floor((H - 2 * margin) / minGap) + 1);
+      while (cols * rows < settings.coins) { if (W / cols > H / rows) cols++; else rows++; }
+      const cells = [];
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) cells.push([c, r]);
+      cells.sort(() => Math.random() - 0.5);
+      const cw = cols > 1 ? (W - 2 * margin) / (cols - 1) : 0;
+      const rh = rows > 1 ? (H - 2 * margin) / (rows - 1) : 0;
+      for (let i = 0; i < settings.coins; i++) {
+        const [c, r] = cells[i];
+        const jx = (Math.random() - 0.5) * Math.max(0, cw - minGap);
+        const jy = (Math.random() - 0.5) * Math.max(0, rh - minGap);
+        coins.push(makeCoin(viewX + (cols > 1 ? margin + c * cw : W / 2) + jx, viewY + (rows > 1 ? margin + r * rh : H / 2) + jy));
+      }
+    }
+    separateCoins(20);
+  }
+
+  function separateCoins(iterations) {
+    for (let k = 0; k < iterations; k++) {
+      for (let i = 0; i < coins.length; i++) {
+        for (let j = i + 1; j < coins.length; j++) {
+          const a = coins[i], b = coins[j];
+          let dx = b.x - a.x, dy = b.y - a.y;
+          let d = Math.hypot(dx, dy);
+          if (d < 2 * R) {
+            if (d < 1e-6) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
+            const push = (2 * R - d) / 2;
+            const nx = dx / d, ny = dy / d;
+            a.x -= nx * push; a.y -= ny * push;
+            b.x += nx * push; b.y += ny * push;
+          }
+        }
+      }
+      for (const c of coins) clampToBox(c);
+    }
+  }
+
+  function clampToBox(c) {
+    c.x = Math.min(Math.max(c.x, R), BW - R);
+    c.y = Math.min(Math.max(c.y, R), BH - R);
+  }
+
+  // 보이지 않는 상자 크기 (화면의 몇 배인지)
+  // 로우-하이에서는 남은 개수가 '전체의 절반'보다 많을 확률과 적을 확률이 같아지도록
+  // 동전 개수와 크기에 맞춰 자동으로 정한다. 타로 운세는 화면의 1.5배.
+  let boxScale = 2;
+  let boxOverride = 0;   // 테스트용
+  function calcBoxScale() {
+    if (boxOverride) return boxOverride;
+    if (mode === 1) return fairBoxScale(coinTotal(), effCoinSize());
+    if (mode === 0) return fairBoxScale(coinTotal(), effCoinSize(), FAIR_BOX3);
+    // 동전 대결: 금화·은화 승률은 상자 크기와 상관없이 같다. 로우-하이 상자를 쓰면 0:0 무승부가 거의 없어지고 무승부도 조금 줄어든다.
+    if (mode === 2) return fairBoxScale(coinTotal(), effCoinSize());
+    if (mode >= 4) return 1;   // 새 게임 셋: 상자 = 화면 (동전이 화면 밖으로 나가지 않음)
+    return 1.5;   // 타로: 화면과 예전 상자(2배)의 중간
+  }
+  // 실제 물리(바닥 마찰 0, 회전 포함, 흔들림 세기 ×2)로 동전 개수·크기별로 수백 판씩 흔들어 보고(2~8초 흔들기),
+  // HIGH와 LOW가 같은 확률로 나오는 상자 배율을 찾아 둔 표. 0개는 DRAW라 계산에서 뺐다. (동전 10~30개, 크기 ×1, ×1.5, ×2)
+  // ×2 줄의 18개 이상 값은, 자동으로 줄어든 크기에서 잰 값이 나오도록 맞춘 값이다.
+  // 측정 잡음을 줄이려고 개수에 따라 매끄러운 곡선으로 고른 값이다.
+  const FAIR_BOX = {
+    1: [1.438, 1.434, 1.431, 1.427, 1.424, 1.421, 1.418, 1.416, 1.413, 1.411, 1.409, 1.407, 1.405, 1.403, 1.402, 1.4, 1.399, 1.398, 1.397, 1.397, 1.396],
+    1.5: [1.538, 1.531, 1.524, 1.517, 1.511, 1.504, 1.498, 1.492, 1.487, 1.481, 1.476, 1.471, 1.467, 1.462, 1.458, 1.454, 1.45, 1.446, 1.443, 1.44, 1.437],
+    2: [1.615, 1.603, 1.59, 1.577, 1.564, 1.552, 1.539, 1.526, 1.527, 1.508, 1.487, 1.485, 1.45, 1.412, 1.367, 1.321, 1.299, 1.433, 1.433, 1.433, 1.438],
+  };
+  // 잔돈 맞추기(3인용): 0개(DRAW)를 뺀 나머지에서 1·2·3번이 각각 1/3에 가깝게 나오는 상자 배율 (같은 방법으로 찾음)
+  const FAIR_BOX3 = {
+    1: [1.5, 1.55, 1.5, 1.5, 1.5, 1.55, 1.7, 1.7, 1.6, 1.3, 1.55, 1.35, 1.75, 1.25, 1.5, 1.85, 1.35, 1.55, 1.35, 1.35, 1.3],
+    1.5: [1.8, 1.75, 1.55, 1.55, 1.6, 1.7, 1.5, 1.6, 1.4, 1.55, 1.45, 1.75, 1.85, 1.9, 1.4, 1.55, 1.5, 1.8, 1.55, 1.65, 1.6],
+    2: [1.75, 1.6, 1.6, 1.8, 1.75, 1.7, 1.65, 1.55, 1.682, 1.933, 1.813, 1.667, 1.269, 1.672, 1.673, 2.053, 2.14, 1.85, 1.45, 1.85, 1.65],
+  };
+  function fairBoxScale(n, size, table = FAIR_BOX) {
+    const i = Math.min(20, Math.max(0, Math.round(n) - 10));
+    const sz = Math.min(2, Math.max(1, size));
+    const [s0, s1, k] = sz <= 1.5 ? [1, 1.5, (sz - 1) / 0.5] : [1.5, 2, (sz - 1.5) / 0.5];
+    return table[s0][i] + (table[s1][i] - table[s0][i]) * k;
+  }
+  function applyBox() {
+    boxScale = calcBoxScale();
+    BW = Math.round(W * boxScale); BH = Math.round(H * boxScale);
+    viewX = (BW - W) / 2; viewY = (BH - H) / 2;
+  }
+
+  // 동전이 많고 크면 상자가 꽉 차서 거의 움직이지 못하고 결과가 정해져 버린다.
+  // 그래서 (개수 × 크기²)가 일정 값을 넘지 않도록 동전 크기를 자동으로 줄인다. (예: 20개 → 최대 ×1.84, 30개 → ×1.5)
+  const SIZE_LOAD = 68;
+  function effCoinSize(n = (mode === 3 || mode === 6 ? coinTotal() / TAROT_LAYERS : mode === 5 ? 12 : coinTotal())) { return Math.min(P.coinSize, Math.sqrt(SIZE_LOAD / n)); }
+  function updateCoinRadius(force) {
+    const nr = minDim / 9 * effCoinSize() * (mode === 5 ? 0.8 : 1);
+    if (!force && Math.abs(nr - R) < 0.01) return;
+    R = nr;
+    coinSprite = makeCoinSprite(R, dpr, skinKey());
+    silverSprite = makeCoinSprite(R, dpr, 'silver');
+    zodiacSprites = {};
+    faceSprites = {};
+    tarotSprites = {};
+  }
+
+  // ── 흔드는 버릇이 결과를 정하지 않도록 섞는 장치 ──
+  // 1) 동전마다 바닥 마찰을 다르게: 같은 스냅에도 동전마다 다르게 미끄러져 한 덩어리로 몰리지 않는다.
+  // 2) 판마다 바뀌는 보이지 않는 바닥 굴곡: 미끄러지는 동전의 길을 조금씩 휘게 한다. (멈춘 동전은 움직이지 않을 만큼 완만함)
+  // 회전: 부딪힐 때 표면끼리 비비는 마찰 (동전끼리 / 동전과 벽). 동전은 속이 꽉 찬 원판(I = ½mR²)으로 계산
+  // 회전은 바닥에서 서서히 줄어든다(halfLife초마다 절반). 미끄러짐은 바닥 마찰 0 그대로.
+  const SPIN = { coin: 0.3, wall: 0.3, halfLife: 0.5 };
+  const MIX = { fricLo: 0.6, fricHi: 1.4, floor: 0, bumps: 7, jitter: 0, jitterTau: 0.08 };
+  const randFric = () => MIX.fricLo + Math.random() * (MIX.fricHi - MIX.fricLo);
+  let floorBumps = [];
+  function newFloor() {
+    floorBumps = [];
+    if (!MIX.floor) return;
+    for (let i = 0; i < MIX.bumps; i++) {
+      floorBumps.push({ x: Math.random() * BW, y: Math.random() * BH, r: minDim * (0.25 + Math.random() * 0.35), a: (Math.random() < 0.5 ? -1 : 1) * (0.6 + Math.random() * 0.4) });
+    }
+  }
+  // 바닥 기울기 때문에 생기는 가속도 (m/s², 내리막 방향). 가장 가파른 곳의 기울기 ≈ MIX.floor
+  function floorAcc(c) {
+    let fx = 0, fy = 0;
+    for (const b of floorBumps) {
+      const dx = c.x - b.x, dy = c.y - b.y, r2 = b.r * b.r;
+      const e = Math.exp(-(dx * dx + dy * dy) / (2 * r2));
+      // 높이 = a·r·e^(-d²/2r²)·k → 기울기 = -a·(d/r)·e·k, 최대값이 1이 되도록 k = 1.65
+      const k = 1.65 * b.a * e / b.r;
+      fx += k * dx; fy += k * dy;
+    }
+    return { x: fx * MIX.floor * GRAVITY, y: fy * MIX.floor * GRAVITY };
+  }
+
+  function isOnScreen(c) {
+    // 동전 중심이 화면 안에 있으면 "화면 안 동전"으로 센다
+    return c.x >= viewX && c.x <= viewX + W && c.y >= viewY && c.y <= viewY + H;
+  }
+
+  // ───────────────────────── 소리 (Web Audio) ─────────────────────────
+  let actx = null;
+  let lastSoundTime = 0;
+
+  function initAudio() {
+    if (!actx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC) { try { actx = new AC(); } catch (e) { actx = null; } }
+    }
+    if (actx && actx.state === 'suspended') actx.resume();
+    loadHitSound();
+  }
+
+  // 동전 부딪히는 소리: 녹음된 소리(sounds/coin-hit.js)를 쓰고, 못 읽으면 합성한 칼날 소리
+  // 보통 동전과 타로 동전은 서로 다른 녹음 소리를 쓴다
+  const hitBufs = { normal: null, tarot: null };
+  let hitLoading = false;
+  function decodeDataUrl(url, done) {
+    if (!url) return;
+    try {
+      const bin = atob(url.split(',')[1]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      actx.decodeAudioData(bytes.buffer, done, () => {});
+    } catch (e) { /* 못 읽으면 합성 소리 */ }
+  }
+  function loadHitSound() {
+    if (!actx || hitLoading) return;
+    hitLoading = true;
+    decodeDataUrl(window.COIN_HIT_MP3, b => { hitBufs.normal = b; });
+    decodeDataUrl(window.TAROT_HIT_MP3, b => { hitBufs.tarot = b; });
+  }
+  const currentHitBuf = () => (mode === 3 && hitBufs.tarot) || hitBufs.normal;
+  function sampleHit(now, v, wall, hitBuf) {
+    const src = actx.createBufferSource();
+    src.buffer = hitBuf;
+    // 매번 살짝 다른 높이로, 벽은 조금 낮게
+    src.playbackRate.value = (wall ? 0.88 : 1) * (0.94 + Math.random() * 0.12);
+    const g = actx.createGain();
+    g.gain.value = 0.9 * (0.15 + 0.85 * v);
+    src.connect(g).connect(bright);
+    src.start(now);
+    addVoice(hitBuf.duration);
+  }
+
+  // 둔탁한 쇠붙이 소리: 짧은 "탁" 잡음 + 금속 원판 특유의 어긋난 배음 몇 개를
+  // 낮은 음역에서 빨리 줄이고, 높은 소리를 깎아서 유리 같은 울림을 없앤다.
+  let master = null, bright = null, noiseBuf = null, voices = 0;
+  function audioChain() {
+    if (master) return master;
+    const comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -18; comp.knee.value = 12; comp.ratio.value = 4;
+    comp.attack.value = 0.002; comp.release.value = 0.12;
+    comp.connect(actx.destination);
+    // 둔한 소리용(높은음을 깎음): 벽 충돌, 타이머
+    const lp = actx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = 3200; lp.Q.value = 0.5;
+    master = actx.createGain();
+    master.gain.value = 1.4;
+    master.connect(lp).connect(comp);
+    // 밝은 소리용(깎지 않음): 동전끼리 칼처럼 부딪히는 소리
+    bright = actx.createGain();
+    bright.gain.value = 1.0;
+    bright.connect(comp);
+    noiseBuf = actx.createBuffer(1, Math.round(actx.sampleRate * 0.04), actx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3);
+    return master;
+  }
+
+  function playClink(strength, wall) {
+    if (!settings.sound || !actx || actx.state !== 'running') return;
+    if (strength < 0.012) return;
+    const v = Math.sqrt(Math.min(1, strength));        // 약한 충돌도 잘 들리게
+    const now = actx.currentTime;
+    if (now - lastSoundTime < (wall ? 0.01 : 0.02) || voices > 50) return;   // 녹음 소리는 0.6초씩 울려서 동시에 50개까지 허용
+    lastSoundTime = now;
+    audioChain();
+    const hb = currentHitBuf();
+    if (hb) sampleHit(now, v, wall, hb); else bladeSound(now, v, wall);   // 벽과 동전 모두 같은 소리 (벽은 조금 낮게)
+  }
+
+  function addVoice(sec) { voices++; setTimeout(() => { voices--; }, (sec + 0.05) * 1000); }
+
+  // 벽에 부딪힐 때: 둔탁한 쇠 울림 (예전 동전 소리)
+  function wallSound(now, v) {
+    const nz = actx.createBufferSource();
+    nz.buffer = noiseBuf;
+    const bp = actx.createBiquadFilter();
+    bp.type = 'bandpass'; bp.frequency.value = 1600 + Math.random() * 500; bp.Q.value = 1.1;
+    const ng = actx.createGain();
+    ng.gain.value = 0.35 * v;
+    nz.connect(bp).connect(ng).connect(master);
+    nz.start(now);
+
+    const base = 620 + Math.random() * 280;
+    const ratios = [1, 2.32, 4.25, 6.63], gains = [1, 0.5, 0.25, 0.12], decays = [0.16, 0.1, 0.065, 0.045];
+    const peak = 0.2 * (0.25 + 0.75 * v);
+    let longest = 0;
+    ratios.forEach((m, i) => {
+      const osc = actx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.value = base * m * (1 + (Math.random() - 0.5) * 0.02);
+      const g = actx.createGain();
+      const dec = decays[i] * (0.8 + v * 0.5);
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(peak * gains[i], now + 0.0015);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dec);
+      osc.connect(g).connect(master);
+      osc.start(now);
+      osc.stop(now + dec + 0.02);
+      longest = Math.max(longest, dec);
+    });
+    addVoice(longest);
+  }
+
+  // 동전끼리: 칼날이 부딪히는 '챙' — 날카로운 쇳소리 + 높은 금속 배음이 떨리며 남는다
+  function bladeSound(now, v, wall) {
+    // 날이 긁히듯 부딪히는 순간
+    const nz = actx.createBufferSource();
+    nz.buffer = noiseBuf;
+    const hp = actx.createBiquadFilter();
+    hp.type = 'highpass'; hp.frequency.value = 3500;
+    const ng = actx.createGain();
+    ng.gain.value = 0.5 * v;
+    nz.connect(hp).connect(ng).connect(bright);
+    nz.start(now);
+
+    // 칼날의 울림: 어긋난 높은 배음, 두 개씩 살짝 엇갈려 '위잉' 떨림
+    const base = (1700 + Math.random() * 700) * (wall ? 0.82 : 1);
+    const ratios = [1, 1.47, 2.09, 2.56, 3.19];
+    const gains = [1, 0.75, 0.55, 0.4, 0.28];
+    const ring = 0.12 + 0.45 * v;                       // 세게 칠수록 길게 울림
+    const peak = 0.07 * (0.3 + 0.7 * v);
+    ratios.forEach((m, i) => {
+      const f = base * m;
+      const dec = ring * (1 - i * 0.13);
+      for (const det of i < 2 ? [-4, 4] : [0]) {
+        const osc = actx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(f * 1.004 + det, now);
+        osc.frequency.exponentialRampToValueAtTime(f + det, now + 0.04);   // 처음에 살짝 미끄러지는 음
+        const g = actx.createGain();
+        g.gain.setValueAtTime(0.0001, now);
+        g.gain.exponentialRampToValueAtTime(peak * gains[i] / (det ? 1.6 : 1), now + 0.001);
+        g.gain.exponentialRampToValueAtTime(0.0001, now + dec);
+        osc.connect(g).connect(bright);
+        osc.start(now);
+        osc.stop(now + dec + 0.02);
+      }
+    });
+    addVoice(ring);
+  }
+
+  // ───────────────────────── 타이머 소리 ─────────────────────────
+  function beep(freq, dur, vol) {
+    if (!settings.sound || !actx || actx.state !== 'running') return;
+    const out = audioChain();
+    const now = actx.currentTime;
+    const o = actx.createOscillator();
+    o.type = 'square';
+    o.frequency.value = freq;
+    const f = actx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = freq * 3;
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(vol, now + 0.005);
+    g.gain.setValueAtTime(vol, now + dur * 0.6);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.connect(f).connect(g).connect(out);
+    o.start(now); o.stop(now + dur + 0.02);
+  }
+  const tickSound = () => beep(880, 0.09, 0.16);                       // 째깍
+  const goSound = () => { beep(1046, 0.1, 0.18); setTimeout(() => beep(1568, 0.22, 0.2), 100); };  // 시작!
+
+  // ───────────────────────── 배경 음악 (흔드는 동안) ─────────────────────────
+  // 150BPM, Am–F–C–G 4마디 반복: 킥, 박수, 하이햇, 베이스, 아르페지오, 짧은 멜로디
+  const music = { playing: false, bus: null, timer: null, next: 0, step: 0, noise: null };
+  const BPM = 150, STEP = 60 / BPM / 4;
+  const CHORDS = [[57, 60, 64], [53, 57, 60], [55, 60, 64], [55, 59, 62]];  // Am F C G
+  const ROOTS = [45, 41, 48, 43];
+  const HOOK = [76, null, 74, 72, null, 72, 74, null, 76, null, 79, null, 76, 74, 72, null];
+  const mtof = m => 440 * Math.pow(2, (m - 69) / 12);
+
+  function startMusic() {
+    if (!settings.music || !actx || actx.state !== 'running' || music.playing) return;
+    if (!music.noise) {
+      music.noise = actx.createBuffer(1, Math.round(actx.sampleRate * 0.3), actx.sampleRate);
+      const d = music.noise.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    music.bus = actx.createGain();
+    music.bus.gain.setValueAtTime(0.0001, actx.currentTime);
+    music.bus.gain.exponentialRampToValueAtTime(0.32, actx.currentTime + 0.4);
+    music.bus.connect(actx.destination);
+    music.playing = true;
+    music.step = 0;
+    music.next = actx.currentTime + 0.06;
+    music.timer = setInterval(scheduleMusic, 25);
+  }
+
+  function stopMusic() {
+    if (!music.playing) return;
+    music.playing = false;
+    clearInterval(music.timer);
+    const bus = music.bus, now = actx.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setValueAtTime(bus.gain.value || 0.0001, now);
+    bus.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+    setTimeout(() => bus.disconnect(), 700);
+  }
+
+  function scheduleMusic() {
+    while (music.next < actx.currentTime + 0.12) {
+      playStep(music.step, music.next);
+      music.next += STEP;
+      music.step = (music.step + 1) % 64;
+    }
+  }
+
+  function mNote(freq, t, dur, type, vol, cutoff) {
+    const o = actx.createOscillator();
+    o.type = type;
+    o.frequency.value = freq;
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let node = o;
+    if (cutoff) { const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = cutoff; o.connect(f); node = f; }
+    node.connect(g).connect(music.bus);
+    o.start(t); o.stop(t + dur + 0.02);
+  }
+
+  function mNoise(t, dur, type, freq, vol) {
+    const src = actx.createBufferSource();
+    src.buffer = music.noise;
+    const f = actx.createBiquadFilter();
+    f.type = type; f.frequency.value = freq;
+    const g = actx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(music.bus);
+    src.start(t); src.stop(t + dur + 0.02);
+  }
+
+  function playStep(step, t) {
+    const bar = Math.floor(step / 16), s = step % 16;
+    const chord = CHORDS[bar], root = ROOTS[bar];
+    // 킥: 4분음표 + 마지막 마디는 조금 더 몰아치기
+    if (s % 4 === 0 || (bar === 3 && s >= 12 && s % 2 === 0)) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.setValueAtTime(150, t);
+      o.frequency.exponentialRampToValueAtTime(42, t + 0.12);
+      g.gain.setValueAtTime(0.9, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+      o.connect(g).connect(music.bus);
+      o.start(t); o.stop(t + 0.18);
+    }
+    // 박수(2, 4박)
+    if (s === 4 || s === 12) mNoise(t, 0.13, 'bandpass', 1700, 0.5);
+    // 하이햇 (8분음표, 뒷박을 세게)
+    if (s % 2 === 0) mNoise(t, 0.035, 'highpass', 7500, s % 4 === 2 ? 0.22 : 0.1);
+    // 베이스: 8분음표로 근음과 옥타브를 오가며 통통
+    if (s % 2 === 0) mNote(mtof(root + (s % 4 === 2 ? 12 : 0)), t, 0.16, 'sawtooth', 0.22, 700);
+    // 아르페지오: 16분음표로 화음을 위아래로
+    const pat = [0, 1, 2, 1, 2, 0, 1, 2];
+    mNote(mtof(chord[pat[s % 8]] + 12), t, 0.09, 'square', 0.035, 2600);
+    // 멜로디: 2마디마다 짧은 후크
+    if (bar % 2 === 1) {
+      const m = HOOK[s];
+      if (m) mNote(mtof(m + (bar === 3 ? 2 : 0)), t, 0.2, 'triangle', 0.13, 0);
+    }
+  }
+
+  // ───────────────────────── 불꽃 효과 ─────────────────────────
+  const sparks = [];
+  function spawnSparks(x, y, nx, ny, strength) {
+    if (!settings.sparks) return;
+    const sx = x - viewX, sy = y - viewY;
+    if (sx < -R || sy < -R || sx > W + R || sy > H + R) return;   // 화면 밖이면 생략
+    const n = Math.min(24, Math.round(8 + strength * 20));
+    sparks.push({ flash: true, x: sx, y: sy, life: 0, max: 0.12, r: R * (0.35 + strength * 0.5) });
+    for (let i = 0; i < n && sparks.length < 320; i++) {
+      // 부딪친 면에 비스듬히 튀어나감
+      const side = Math.random() < 0.5 ? 1 : -1;
+      const a = Math.atan2(ny, nx) + side * (Math.PI / 2) + (Math.random() - 0.5) * 1.6;
+      const sp = R * (8 + Math.random() * 22) * (0.6 + strength);
+      sparks.push({
+        x: sx, y: sy,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 0, max: 0.18 + Math.random() * 0.3,
+        hue: 28 + Math.random() * 22,
+      });
+    }
+  }
+
+  function updateSparks(dt) {
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.life += dt;
+      if (p.life >= p.max) { sparks.splice(i, 1); continue; }
+      if (p.flash) continue;
+      const damp = Math.exp(-4 * dt);
+      p.vx *= damp; p.vy *= damp;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+  }
+
+  function drawSparks() {
+    if (!sparks.length) return;
+    ctx.save();
+    ctx.lineCap = 'round';
+    for (const p of sparks) {
+      const k = 1 - p.life / p.max;
+      if (p.flash) {
+        // 부딪친 자리의 번쩍임
+        const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r);
+        g.addColorStop(0, `rgba(255,250,220,${0.9 * k})`);
+        g.addColorStop(0.4, `rgba(255,190,60,${0.6 * k})`);
+        g.addColorStop(1, 'rgba(255,120,0,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+        continue;
+      }
+      // 불티: 앞쪽은 하얗게, 꼬리는 주황으로
+      ctx.strokeStyle = `hsla(${p.hue}, 100%, ${55 + k * 40}%, ${Math.min(1, k * 1.4)})`;
+      ctx.lineWidth = Math.max(1.5, R * 0.09 * (0.4 + k));
+      ctx.beginPath();
+      ctx.moveTo(p.x, p.y);
+      ctx.lineTo(p.x - p.vx * 0.035, p.y - p.vy * 0.035);
+      ctx.stroke();
+      ctx.fillStyle = `rgba(255,255,230,${k})`;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(1, R * 0.05), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ───────────────────────── 물리 ─────────────────────────
+  // 상자(휴대폰)의 가속도 a(m/s²)를 받아서, 상자 안에서 본 동전의 움직임을 계산한다.
+  // 실제 크기 기준: 화면 짧은 변 = 7cm. 정지 마찰보다 약하게 흔들면 동전은 그대로 있다.
+  function physicsStep(ax, ay) {
+    const vmax = P.maxSpeed * minDim;
+    let maxSp = 0;
+    for (const c of coins) maxSp = Math.max(maxSp, Math.hypot(c.vx, c.vy));
+    // 빠를 때는 잘게 나눠 계산해서 벽과 동전을 뚫지 않게 한다
+    const sub = Math.max(1, Math.min(6, Math.ceil((Math.max(maxSp, vmax * 0.5) * DT) / (R * 0.5))));
+    const h = DT / sub;
+    for (let s = 0; s < sub; s++) integrate(ax, ay, h, vmax);
+  }
+
+  function integrate(ax, ay, h, vmax) {
+    for (const c of coins) {
+      let sp = Math.hypot(c.vx, c.vy);
+      const muS = P.muS * GRAVITY * c.fric;
+      const muK = P.muK * GRAVITY * c.fric;
+      // 관성: 상자가 a로 가속되면 동전은 상자 안에서 -a 방향으로 밀린다 (+ 바닥 굴곡)
+      let ex = -ax, ey = -ay;
+      if (floorBumps.length) { const f = floorAcc(c); ex += f.x; ey += f.y; }
+      // 3) 동전마다 제멋대로 튀는 힘: 실제 동전은 흔들릴 때 비스듬히 들리고 돌면서 제각각 움직인다.
+      //    흔드는 세기에 비례하고, 방향은 동전마다 수시로 무작위로 바뀐다.
+      if (MIX.jitter) {
+        if (c.jx === undefined || Math.random() < h / MIX.jitterTau) { const a = Math.random() * Math.PI * 2; c.jx = Math.cos(a); c.jy = Math.sin(a); }
+        const am = Math.hypot(ax, ay) * MIX.jitter;
+        ex += c.jx * am; ey += c.jy * am;
+      }
+      if (sp < 1e-3 && Math.hypot(ex, ey) <= muS) {
+        c.vx = 0; c.vy = 0;              // 정지 마찰로 붙어 있음
+      } else {
+        c.vx += ex * pxPerM * h;
+        c.vy += ey * pxPerM * h;
+        // 미끄럼 마찰: 움직이는 방향의 반대로 감속
+        sp = Math.hypot(c.vx, c.vy);
+        if (sp > 0) {
+          const dec = muK * pxPerM * h;
+          const ns = Math.max(0, sp - dec);
+          c.vx *= ns / sp; c.vy *= ns / sp;
+          sp = ns;
+        }
+        if (sp > vmax) { c.vx *= vmax / sp; c.vy *= vmax / sp; }
+      }
+      c.x += c.vx * h;
+      c.y += c.vy * h;
+      if (c.w) { c.ang = (c.ang || 0) + c.w * h; c.w *= Math.pow(0.5, h / SPIN.halfLife); }
+      wallCollide(c);
+    }
+    for (let i = 0; i < coins.length; i++) {
+      for (let j = i + 1; j < coins.length; j++) collidePair(coins[i], coins[j]);
+    }
+    for (const c of coins) wallCollide(c);
+  }
+
+  // 벽에 부딪힐 때 회전: n = 벽 쪽 방향, jn = 튕겨 나온 힘의 크기
+  function wallSpin(c, nx, ny, jn) {
+    if (!SPIN.wall) return;
+    const tx = -ny, ty = nx;
+    const vt = c.vx * tx + c.vy * ty + (c.w || 0) * R;      // 닿은 점이 벽을 따라 미끄러지는 빠르기
+    let jt = -vt / 3;                                        // 미끄럼을 멈추는 데 필요한 힘 (1 + R²/I = 3)
+    const lim = SPIN.wall * jn;
+    jt = Math.max(-lim, Math.min(lim, jt));
+    c.vx += jt * tx; c.vy += jt * ty;
+    c.w = (c.w || 0) + 2 * jt / R;
+  }
+
+  function wallCollide(c) {
+    let impact = 0;
+    if (c.x < R) { c.x = R; if (c.vx < 0) { impact = Math.max(impact, -c.vx); const jn = -c.vx * (1 + P.eWall); c.vx = -c.vx * P.eWall; wallSpin(c, -1, 0, jn); } }
+    else if (c.x > BW - R) { c.x = BW - R; if (c.vx > 0) { impact = Math.max(impact, c.vx); const jn = c.vx * (1 + P.eWall); c.vx = -c.vx * P.eWall; wallSpin(c, 1, 0, jn); } }
+    if (c.y < R) { c.y = R; if (c.vy < 0) { impact = Math.max(impact, -c.vy); const jn = -c.vy * (1 + P.eWall); c.vy = -c.vy * P.eWall; wallSpin(c, 0, -1, jn); } }
+    else if (c.y > BH - R) { c.y = BH - R; if (c.vy > 0) { impact = Math.max(impact, c.vy); const jn = c.vy * (1 + P.eWall); c.vy = -c.vy * P.eWall; wallSpin(c, 0, 1, jn); } }
+    if (impact > 0) {
+      if (impact > minDim * 0.05) c.hitT = performance.now() / 1000;
+      playClink(impact / (minDim * 4), true);
+      if (impact > minDim * 0.8) spawnSparks(c.x, c.y, 1, 0, Math.min(1, impact / (minDim * 5)));
+    }
+  }
+
+  function collidePair(a, b) {
+    if (a.layer !== b.layer) return;   // 타로: 다른 층끼리는 지나간다
+    let dx = b.x - a.x, dy = b.y - a.y;
+    const d2 = dx * dx + dy * dy;
+    const minD = 2 * R;
+    if (d2 >= minD * minD) return;
+    let d = Math.sqrt(d2);
+    if (d < 1e-6) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
+    const nx = dx / d, ny = dy / d;
+
+    const overlap = minD - d;
+    a.x -= nx * overlap / 2; a.y -= ny * overlap / 2;
+    b.x += nx * overlap / 2; b.y += ny * overlap / 2;
+
+    const rv = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
+    if (rv < 0) {
+      const j = (-(1 + P.eCoin) * rv) / 2;
+      a.vx -= j * nx; a.vy -= j * ny;
+      b.vx += j * nx; b.vy += j * ny;
+      // 표면끼리 비비는 힘: 비스듬히 부딪히면 두 동전이 돌기 시작하고 튕기는 방향도 바뀐다
+      if (SPIN.coin) {
+        const tx = -ny, ty = nx;
+        const vt = (b.vx - a.vx) * tx + (b.vy - a.vy) * ty - R * ((a.w || 0) + (b.w || 0));
+        let jt = -vt / 6;                                    // 두 동전의 직선·회전 관성을 합친 값 (2 + 4 = 6)
+        const lim = SPIN.coin * j;
+        jt = Math.max(-lim, Math.min(lim, jt));
+        a.vx -= jt * tx; a.vy -= jt * ty;
+        b.vx += jt * tx; b.vy += jt * ty;
+        a.w = (a.w || 0) - 2 * jt / R;
+        b.w = (b.w || 0) - 2 * jt / R;
+      }
+      playClink(-rv / (minDim * 2.5), false);
+      if (-rv > minDim * 0.05) a.hitT = b.hitT = performance.now() / 1000;   // 얼굴 코인: 힘준 얼굴
+      if (state === 'shaking' && -rv > minDim * 0.08) hitCount++;
+      if (-rv > minDim * 0.12) spawnSparks((a.x + b.x) / 2, (a.y + b.y) / 2, nx, ny, Math.min(1, -rv / (minDim * 2)));
+    }
+  }
+
+  // ───────────────────────── 상태 진행 ─────────────────────────
+  let hitCount = 0;   // 흔드는 동안 동전끼리 부딪힌 횟수 (운세의 '변화 지수')
+  function startRound() {
+    hitCount = 0;
+    clearResult();
+    initAudio();
+    coinDrag = null;
+    settle = null;
+    if (state === 'stopped') { startDrop(); return; }   // 새 동전을 떨어뜨리고 다시 '시작 전' 상태로
+    newFloor();
+    state = 'countdown';
+    countdownLeft = P.idle;
+    lastTick = Math.ceil(countdownLeft);
+    tickSound();
+    idleTime = 0;
+    shakenOnce = false;
+    requestFullscreenIfMobile();
+    requestWakeLock();
+    updateHud();
+  }
+
+  // 끝까지 한 판 수 (이 기기에 저장). 정해진 판 수가 되면 새 코인이 열린다
+  function countRound() {
+    const before = unlockedSkins().length;
+    settings.rounds = (settings.rounds || 0) + 1;
+    saveSettings();
+    const now = unlockedSkins();
+    if (now.length > before) showToast(tr(`🎉 새 코인을 얻었어요: ${nm(now[now.length - 1])}<br><small>설정 › 내 코인에서 바꿀 수 있어요</small>`, `🎉 New coin: ${nm(now[now.length - 1])}<br><small>Change it in Settings › My coins</small>`));
+  }
+  const toastEl = document.getElementById('toast');
+  function showToast(html) {
+    toastEl.innerHTML = html; toastEl.hidden = false;
+    toastEl.classList.remove('show'); void toastEl.offsetWidth; toastEl.classList.add('show');
+    clearTimeout(toastEl._t); toastEl._t = setTimeout(() => { toastEl.hidden = true; }, 4200);
+  }
+
+  let lastTick = 0;
+  function stopRound() {
+    stopMusic();
+    state = 'stopped';
+    for (const c of coins) { c.vx = 0; c.vy = 0; c.w = 0; }   // 결과가 정해지면 미끄러짐도 회전도 멈춤
+    lastAccel = { x: 0, y: 0 };
+    finalCount = coins.filter(isOnScreen).length;
+    countRound();
+    planSettle();
+    if (mode === 6) buryTarget();
+    if (settings.vibrate && navigator.vibrate) { try { navigator.vibrate([120, 60, 120]); } catch (e) { /* 무시 */ } }
+    updateHud();
+  }
+
+  function update(t, dt) {
+    input.update(t, dt, state === 'shaking');
+
+    if (state === 'play') { updatePlay(dt); return; }
+    if (state === 'countdown') {
+      countdownLeft -= dt;
+      const shown = Math.ceil(countdownLeft);
+      if (countdownLeft > 0 && shown !== lastTick) { lastTick = shown; tickSound(); }
+      if (countdownLeft <= 0) { state = 'shaking'; idleTime = 0; shakenOnce = false; goSound(); startMusic(); }
+      lastAccel = { x: 0, y: 0 };   // 카운트다운 동안의 움직임은 무시
+      updateHud();
+      return;
+    }
+    if (state === 'stopped') { updateSettle(dt); updateFlyingCoins(dt); updateReveal(dt); if (isNewMode()) updateFlipAnims(dt); return; }
+    if (state === 'dropping') { updateDrop(dt); return; }
+    if (state === 'ready') { updateFlyingCoins(dt); if (isNewMode()) updateNewModeReady(dt); return; }
+    if (state !== 'shaking') return;
+
+    const a = input.getAcceleration();
+    const mag = Math.hypot(a.x, a.y);
+    if (mag >= MOTION_THRESHOLD) { shakenOnce = true; idleTime = 0; }
+    else if (shakenOnce) idleTime += dt;
+    lastAccel = { x: a.x * P.shake, y: a.y * P.shake };
+
+    if (shakenOnce && idleTime >= P.idle) { stopRound(); return; }
+    updateHud();
+  }
+
+  // ───────────────────────── 동전 떨어뜨리기 ─────────────────────────
+  // 손에 쥔 동전을 화면 위로 흩뿌리는 장면. 높이(z)까지 계산해서
+  // 떨어지며 튕기고, 서로 부딪쳐 밀리고, 다른 동전 위에 포개지기도 한다.
+  let drop = null;   // { t }
+  const THICK = () => R * 0.16;          // 동전 두께(포갤 때 올라가는 높이)
+
+  function startDrop() {
+    if (mode === 5) { startFlick(); return; }
+    mem = null; hid = null; flick = null;
+    const total = coinTotal();
+    updateCoinRadius();
+    applyBox();
+    stopMusic();
+    clearResult();
+    coins = [];
+    // 타로는 동전이 78개라 쏟아지는 데 오래 걸려서, 걸리는 시간을 절반쯤으로 (중력·던지는 힘·간격을 fast배로)
+    const fast = mode === 3 ? 2.6 : 1;
+    const g = R * 75 * fast * fast;       // 중력 (px/s²)
+    const ox = viewX + W * (0.35 + Math.random() * 0.3);   // 손 위치: 화면 위쪽 가운데 근처
+    const oy = viewY + H * (0.2 + Math.random() * 0.15);
+    // 모드 2: 금화와 은화를 반씩 (홀수면 한쪽이 하나 더, 무작위)
+    const kinds = [];
+    // 동전 대결: 고른 동물마다 같은 개수
+    if (mode === 2) { const per = ZODIAC_PER[players().length]; for (const z of players()) for (let k = 0; k < per; k++) kinds.push(z); }
+    else if (isNewMode()) kinds.push(...newModeKinds());
+    else for (let i = 0; i < total; i++) kinds.push('gold');
+    if (mode !== 6) for (let i = kinds.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [kinds[i], kinds[j]] = [kinds[j], kinds[i]]; }
+    // 타로: 78장을 섞어 한 장씩. 층은 차례로 과거·현재·미래
+    const deck = TAROT78.map((t, i) => i);
+    for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
+    for (let i = 0; i < total; i++) {
+      // 떨어질 곳: 화면 안 아무 데나 (겹쳐도 됨)
+      let tx = viewX + R * 0.6 + Math.random() * (W - R * 1.2);
+      let ty = viewY + R * 0.6 + Math.random() * (H - R * 1.2);
+      // 한 움큼에서 몇 개는 같은 자리 근처로 떨어져 포개진다
+      if (coins.length && Math.random() < 0.3) {
+        const o = coins[Math.floor(Math.random() * coins.length)];
+        const a = Math.random() * Math.PI * 2, d = Math.random() * R * 0.9;
+        tx = o.tx + Math.cos(a) * d; ty = o.ty + Math.sin(a) * d;
+      }
+      const z0 = R * (6 + Math.random() * 4);
+      const vz0 = R * (2 + Math.random() * 4) * fast;    // 살짝 위로 던졌다가 떨어짐
+      const T = (vz0 + Math.sqrt(vz0 * vz0 + 2 * g * z0)) / g;
+      const c = makeCoin(ox + (Math.random() - 0.5) * R, oy + (Math.random() - 0.5) * R);
+      c.vx = (tx - c.x) / T; c.vy = (ty - c.y) / T;
+      c.z = z0; c.vz = vz0; c.level = 0; c.g = g;
+      c.delay = (i * 0.045 + Math.random() * 0.05) / fast;   // 한 움큼이 거의 동시에
+      c.air = true;
+      c.kind = mode === 3 ? 'tarot' : mode === 2 || isNewMode() ? 'zodiac' : kinds[i];
+      if (mode === 2 || isNewMode()) c.zod = kinds[i];
+      if (mode === 6) { c.layer = i === 0 ? 0 : i % TAROT_LAYERS; if (i === 0) c.target = true; }   // 찾을 코인은 맨 아래 층
+      if (mode === 3) { c.card = deck[i]; c.layer = i % TAROT_LAYERS; }
+      c.tx = tx; c.ty = ty;
+      coins.push(c);
+    }
+    if (mode === 3 || mode === 6) coins.sort((a, b) => a.layer - b.layer);   // 그리는 순서: 아래 층부터
+    drop = { t: 0 };
+    state = 'dropping';
+    updateHud();
+  }
+
+  function updateDrop(dt) {
+    drop.t += dt;
+    const steps = Math.max(1, Math.round(dt / (1 / 240)));
+    const h = dt / steps;
+    for (let s = 0; s < steps; s++) dropStep(h, drop.t - dt + (s + 1) * h);
+
+    const allDone = coins.every(c => drop.t > c.delay && !c.air && Math.hypot(c.vx, c.vy) < R * 0.3);
+    if (allDone || drop.t > (mode === 3 ? 2 : 4)) finishDrop();   // 타로는 쏟아지는 시간을 절반으로
+  }
+
+  function dropStep(h, t) {
+    const live = coins.filter(c => t > c.delay);
+    for (const c of live) {
+      if (c.air) {
+        c.vz -= c.g * h;
+        c.z += c.vz * h;
+        c.x += c.vx * h; c.y += c.vy * h;
+        // 땅(또는 아래 동전)에 닿음
+        if (c.z <= c.level + 0.01 && c.vz < 0) {
+          const support = findSupport(c);
+          if (support && c.z > support.z - 1) {
+            // 다른 동전 위에 떨어짐: 대부분 겹친 채 올라앉고, 많이 비껴 맞으면 미끄러져 내려감
+            const d = Math.hypot(c.x - support.x, c.y - support.y);
+            if (d < R * 1.4) {
+              c.level = support.level + THICK();
+            } else {
+              const nx = (c.x - support.x) / d, ny = (c.y - support.y) / d;
+              c.vx += nx * R * 4; c.vy += ny * R * 4;
+              c.level = 0;
+              if (c.z > 0.01) continue;
+            }
+          }
+          const impact = -c.vz;
+          playClink(Math.min(1, impact / (R * 25)), false);
+          if (impact > R * 4) {
+            c.vz = impact * 0.32;                                  // 튕김
+            c.vx = c.vx * 0.55 + (Math.random() - 0.5) * R * 3;    // 튕길 때 방향이 조금 틀어짐
+            c.vy = c.vy * 0.55 + (Math.random() - 0.5) * R * 3;
+            c.z = c.level;
+          } else {
+            c.vz = 0; c.z = c.level; c.air = false;
+          }
+        }
+      } else {
+        // 바닥에서 미끄러짐
+        const sp = Math.hypot(c.vx, c.vy);
+        if (sp > 0) {
+          const ns = Math.max(0, sp - R * 30 * h);
+          c.vx *= ns / sp; c.vy *= ns / sp;
+        }
+        c.x += c.vx * h; c.y += c.vy * h;
+        // 올라앉은 동전이 밑동전에서 벗어나면 떨어짐
+        if (c.level > 0 && !findSupport(c, true)) { c.level = 0; c.air = true; c.vz = 0; }
+      }
+      // 처음에는 동전이 모두 보이도록 화면 가장자리에서 튕긴다
+      if (c.x < viewX + R) { c.x = viewX + R; c.vx = Math.abs(c.vx) * 0.4; }
+      else if (c.x > viewX + W - R) { c.x = viewX + W - R; c.vx = -Math.abs(c.vx) * 0.4; }
+      if (c.y < viewY + R) { c.y = viewY + R; c.vy = Math.abs(c.vy) * 0.4; }
+      else if (c.y > viewY + H - R) { c.y = viewY + H - R; c.vy = -Math.abs(c.vy) * 0.4; }
+    }
+    // 같은 높이에서 바닥에 있는 동전끼리는 부딪쳐 밀어냄 (일부만 겹친 경우)
+    for (let i = 0; i < live.length; i++) {
+      for (let j = i + 1; j < live.length; j++) {
+        const a = live[i], b = live[j];
+        if (Math.abs(a.z - b.z) > THICK() * 0.6) continue;
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        if (d < R * 1.4) continue;                // 포개진 건 그대로
+        collidePair(a, b);
+      }
+    }
+  }
+
+  // c 아래에 받쳐 줄 동전 찾기 (가장 높은 것)
+  function findSupport(c, strict) {
+    let best = null;
+    for (const o of coins) {
+      if (o === c || o.air || o.z === undefined) continue;
+      if (o.z >= c.level + THICK() * 0.5 && !strict) continue;
+      if (strict && Math.abs(o.z + THICK() - c.level) > THICK() * 0.5) continue;
+      const d = Math.hypot(c.x - o.x, c.y - o.y);
+      if (d < R * (strict ? 1.5 : 1.9) && (!best || o.z > best.z)) best = o;
+    }
+    return best;
+  }
+
+  function finishDrop() {
+    // 위에 올라앉은 동전이 나중에 그려지도록 정렬
+    coins.sort((a, b) => (a.level || 0) - (b.level || 0));
+    for (const c of coins) {
+      c.vx = 0; c.vy = 0;
+      delete c.z; delete c.vz; delete c.level; delete c.g; delete c.delay; delete c.air; delete c.tx; delete c.ty;
+    }
+    drop = null;
+    state = 'ready';
+    if (isNewMode()) newModeReady();
+    updateHud();
+  }
+
+  // 멈춘 뒤 정리: 절반 이상(중심이) 화면 안이면 화면 안으로 완전히 들여오고,
+  // 절반보다 적게 걸친 동전은 화면 밖으로 내보낸다.
+  let settle = null;   // { t, dur }
+  function planSettle() {
+    const inside = coins.filter(isOnScreen);
+    // 화면 안 동전: 목표 위치를 화면 안으로, 서로 겹치지 않게
+    const pts = inside.map(c => ({ c, x: c.x, y: c.y }));
+    const lo = { x: viewX + R, y: viewY + R }, hi = { x: viewX + W - R, y: viewY + H - R };
+    const clampPt = p => {
+      p.x = Math.min(Math.max(p.x, lo.x), hi.x);
+      p.y = Math.min(Math.max(p.y, lo.y), hi.y);
+    };
+    pts.forEach(clampPt);
+    for (let k = 0; k < 60; k++) {
+      let moved = false;
+      for (let i = 0; i < pts.length; i++) {
+        for (let j = i + 1; j < pts.length; j++) {
+          const a = pts[i], b = pts[j];
+          if (a.c.layer !== b.c.layer) continue;
+          let dx = b.x - a.x, dy = b.y - a.y;
+          let d = Math.hypot(dx, dy);
+          if (d < 2 * R - 0.5) {
+            if (d < 1e-6) { dx = Math.random() - 0.5; dy = Math.random() - 0.5; d = Math.hypot(dx, dy); }
+            const push = (2 * R - d) / 2;
+            a.x -= dx / d * push; a.y -= dy / d * push;
+            b.x += dx / d * push; b.y += dy / d * push;
+            moved = true;
+          }
+        }
+      }
+      pts.forEach(clampPt);
+      if (!moved) break;
+    }
+    for (const p of pts) { p.c.sx = p.c.x; p.c.sy = p.c.y; p.c.tx = p.x; p.c.ty = p.y; }
+
+    // 걸쳐 있지만 중심이 밖인 동전: 가장 가까운 변 바깥으로 밀어낸다
+    for (const c of coins) {
+      if (isOnScreen(c)) continue;
+      c.sx = c.x; c.sy = c.y; c.tx = c.x; c.ty = c.y;
+      const left = viewX - c.x, right = c.x - (viewX + W), top = viewY - c.y, bottom = c.y - (viewY + H);
+      if (left > 0 && left < R) c.tx = viewX - R - 2;
+      if (right > 0 && right < R) c.tx = viewX + W + R + 2;
+      if (top > 0 && top < R) c.ty = viewY - R - 2;
+      if (bottom > 0 && bottom < R) c.ty = viewY + H + R + 2;
+    }
+    settle = { t: 0, dur: 1.0 };
+  }
+
+  function updateSettle(dt) {
+    if (!settle) return;
+    settle.t += dt;
+    const k = Math.min(1, settle.t / settle.dur);
+    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;   // 스르르: 천천히 시작해서 천천히 멈춤
+    for (const c of coins) {
+      if (c.tx === undefined) continue;
+      c.x = c.sx + (c.tx - c.sx) * e;
+      c.y = c.sy + (c.ty - c.sy) * e;
+    }
+    if (k >= 1) {
+      for (const c of coins) { delete c.sx; delete c.sy; delete c.tx; delete c.ty; }
+      settle = null;
+      showResult();
+      updateHud();
+    }
+  }
+
+  // 던진 동전은 미끄러지다가 화면 가장자리에서 튕긴다
+  function updateFlyingCoins(dt) {
+    const damp = Math.exp(-3.5 * dt);
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i];
+      if (!c.fly) continue;
+      c.x += c.vx * dt; c.y += c.vy * dt;
+      c.vx *= damp; c.vy *= damp;
+      // 화면 가장자리에 맞으면 튕겨서 화면 안에 남는다
+      if (c.x < viewX + R) { c.x = viewX + R; c.vx = Math.abs(c.vx) * 0.5; }
+      else if (c.x > viewX + W - R) { c.x = viewX + W - R; c.vx = -Math.abs(c.vx) * 0.5; }
+      if (c.y < viewY + R) { c.y = viewY + R; c.vy = Math.abs(c.vy) * 0.5; }
+      else if (c.y > viewY + H - R) { c.y = viewY + H - R; c.vy = -Math.abs(c.vy) * 0.5; }
+      if (Math.hypot(c.vx, c.vy) < minDim * 0.15) {
+        c.fly = false; c.vx = 0; c.vy = 0;
+      }
+    }
+  }
+
+  // ───────────────────────── 안내 문구 ─────────────────────────
+  let hudCache = '';
+  function setHud(top, big, msg, bottom) {
+    const key = top + '|' + big + '|' + msg + '|' + bottom;
+    if (key === hudCache) return;
+    hudCache = key;
+    elTop.textContent = top;
+    elBig.textContent = big;
+    elMsg.textContent = msg;
+    elBottom.textContent = bottom;
+  }
+
+  function updateHud() {
+    const dev = devMode ? devText() : '';
+    menuBtn.hidden = !(state === 'ready' || state === 'stopped' || state === 'play');
+    document.getElementById('endBar').hidden = !(state === 'stopped' && !settle && mode !== 3);
+    modeTag.textContent = state === 'title' ? '' : modeLabel();
+    if (isNewMode() && (state === 'ready' || state === 'play')) {
+      newModeHud(dev);
+    } else if (state === 'title' || state === 'dropping') {
+      setHud(dev, '', '', '');
+    } else if (state === 'ready') {
+      setHud(dev, '', input.name === 'space' ? tr('클릭하면 시작', 'Click to start') : tr('터치하면 시작', 'Tap to start'), tr('동전을 끌어서 옮길 수도 있어요', 'You can drag coins around'));
+    } else if (state === 'countdown') {
+      setHud(dev, String(Math.max(1, Math.ceil(countdownLeft))), '', '');
+    } else if (state === 'shaking') {
+      setHud(dev, '', shakenOnce ? '' : input.hint, '');
+    } else if (state === 'stopped') {
+      const pickMsg = !tarotPicking() ? '' : reveal && reveal.opened ? ''
+        : reveal ? tr('가운데 동전을 누르면 깨지면서 카드가 나와요 · 다른 동전을 눌러 바꿀 수 있어요', 'Tap the center coin to break it open · or tap another coin to switch')
+        : tarot.need > 1 ? tr(`${spreadPos()}의 운세를 볼 동전을 고르세요 (${tarot.at + 1}/3)`, `Pick a coin for your ${spreadPos().toLowerCase()} (${tarot.at + 1}/3)`)
+        : tr('운세를 볼 동전을 하나 고르세요', 'Pick a coin for your fortune');
+      setHud(dev, '', '', isNewMode() ? '' : mode === 3 ? pickMsg : mode === 2 ? tr('동전을 옆으로 밀어 확인할 수 있어요', 'Push coins aside to check') : tr('동전을 옆으로 밀어 숫자를 확인하세요', 'Push coins aside to see the number'));
+    }
+  }
+
+  function devText() {
+    const lines = [
+      `[개발] ${state} · ${input.name}${input.fallback ? '(길게 누르기)' : ''}`,
+      `화면 ${W}×${H} · 상자 ${BW}×${BH} · R ${R.toFixed(1)}`,
+      `가속 ${lastAccel.x.toFixed(1)}, ${lastAccel.y.toFixed(1)} m/s²`,
+      `정지까지 ${shakenOnce && state === 'shaking' ? Math.max(0, P.idle - idleTime).toFixed(1) : '-'}초 · 화면 안 ${coins.filter(isOnScreen).length}개`,
+    ];
+    coins.forEach((c, i) => lines.push(`#${i} (${Math.round(c.x - viewX)}, ${Math.round(c.y - viewY)})`));
+    return lines.join('\n');
+  }
+
+  // ───────────────────────── 렌더링 ─────────────────────────
+  function phoneOffset() {
+    const v = input.visual;
+    if (!frameMode || !v) return { ox: 0, oy: 0, tilt: 0 };
+    const k = phonePxPerM * PHONE_VISUAL;
+    const tilt = Math.max(-0.12, Math.min(0.12, v.vel.x * 0.25 + v.pos.x * 1.2));
+    return { ox: v.pos.x * k, oy: v.pos.y * k, tilt };
+  }
+
+  // 모드 1 (PC): 흔드는 동안 휴대폰을 뒤집어 화면을 못 보게 한다
+  let phoneFlip = 0, lastRenderT = 0;
+  const FLIP_TIME = 0.5;
+  const wantPhoneFlip = () => frameMode && mode === 1 && (state === 'countdown' || state === 'shaking');
+
+  function render() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const nowT = performance.now() / 1000;
+    const rdt = Math.min(0.1, lastRenderT ? nowT - lastRenderT : 0);
+    lastRenderT = nowT;
+    const flipTarget = wantPhoneFlip() ? 1 : 0;
+    if (phoneFlip !== flipTarget) {
+      const step = rdt / FLIP_TIME;
+      phoneFlip = flipTarget > phoneFlip ? Math.min(1, phoneFlip + step) : Math.max(0, phoneFlip - step);
+    }
+    if (!frameMode) {
+      drawGame();
+      return;
+    }
+
+    // 책상 배경
+    const g = ctx.createRadialGradient(winW / 2, winH * 0.45, 0, winW / 2, winH * 0.45, Math.hypot(winW, winH) * 0.6);
+    g.addColorStop(0, '#3a3f4b');
+    g.addColorStop(1, '#16181d');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, winW, winH);
+
+    const { ox, oy, tilt } = phoneOffset();
+    const pcx = bodyRect.x + bodyRect.w / 2, pcy = bodyRect.y + bodyRect.h / 2;
+
+    ctx.save();
+    ctx.translate(pcx + ox, pcy + oy);
+    ctx.rotate(tilt);
+    const flipSx = Math.max(0.02, Math.abs(Math.cos(Math.PI * phoneFlip)));
+    ctx.scale(flipSx, 1);
+    ctx.translate(-pcx, -pcy);
+    if (phoneFlip >= 0.5) {
+      drawPhoneBack();
+      ctx.restore();
+      hud.style.transform = `translate(${ox}px, ${oy}px) rotate(${tilt}rad) scaleX(${flipSx})`;
+      hud.style.opacity = '0';
+      return;
+    }
+    hud.style.opacity = '';
+    drawPhoneBody();
+
+    ctx.save();
+    roundRectPath(ctx, screenRect.x, screenRect.y, screenRect.w, screenRect.h, screenRect.r);
+    ctx.clip();
+    ctx.translate(screenRect.x, screenRect.y);
+    drawGame();
+    // 카메라 구멍
+    const iw = W * 0.28, ih = W * 0.075;
+    ctx.fillStyle = '#000';
+    roundRectPath(ctx, (W - iw) / 2, W * 0.03, iw, ih, ih / 2);
+    ctx.fill();
+    ctx.restore();
+
+    // 화면 유리 반사
+    ctx.save();
+    roundRectPath(ctx, screenRect.x, screenRect.y, screenRect.w, screenRect.h, screenRect.r);
+    ctx.clip();
+    const gl = ctx.createLinearGradient(screenRect.x, screenRect.y, screenRect.x + screenRect.w, screenRect.y + screenRect.h * 0.6);
+    gl.addColorStop(0, 'rgba(255,255,255,0.07)');
+    gl.addColorStop(0.5, 'rgba(255,255,255,0)');
+    ctx.fillStyle = gl;
+    ctx.fillRect(screenRect.x, screenRect.y, screenRect.w, screenRect.h);
+    ctx.restore();
+
+    ctx.restore();
+
+    hud.style.transform = `translate(${ox}px, ${oy}px) rotate(${tilt}rad)` + (phoneFlip > 0 ? ` scaleX(${flipSx})` : '');
+  }
+
+  // 휴대폰 뒷면: 카메라, 로고, 그리고 타이머 숫자
+  function drawPhoneBack() {
+    const b = bodyRect;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18;
+    roundRectPath(ctx, b.x, b.y, b.w, b.h, b.r);
+    const bg = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+    bg.addColorStop(0, '#4a4f5c'); bg.addColorStop(0.5, '#2c2f37'); bg.addColorStop(1, '#3d414c');
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.restore();
+    roundRectPath(ctx, b.x, b.y, b.w, b.h, b.r);
+    ctx.lineWidth = Math.max(2, b.w * 0.012); ctx.strokeStyle = '#6b6f7a'; ctx.stroke();
+    // 카메라 모듈 (뒤에서 보면 왼쪽 위)
+    const m = b.w * 0.07, cw = b.w * 0.36;
+    ctx.fillStyle = 'rgba(20,21,25,0.85)';
+    roundRectPath(ctx, b.x + m, b.y + m, cw, cw, cw * 0.25); ctx.fill();
+    for (const [lx, ly] of [[0.3, 0.3], [0.3, 0.72], [0.72, 0.5]]) {
+      const x = b.x + m + cw * lx, y = b.y + m + cw * ly, r = cw * 0.15;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = '#0b0c0f'; ctx.fill();
+      ctx.lineWidth = r * 0.25; ctx.strokeStyle = '#5a5e68'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(140,170,255,0.5)'; ctx.fill();
+    }
+    const cx = b.x + b.w / 2, cy = b.y + b.h / 2;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    if (state === 'countdown') {
+      // 타이머 숫자는 뒷면에서도 보이게
+      ctx.save();
+      ctx.shadowColor = 'rgba(255,200,90,0.8)'; ctx.shadowBlur = b.w * 0.08;
+      ctx.fillStyle = '#ffe2a0';
+      ctx.font = `800 ${b.w * 0.45}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+      ctx.fillText(String(Math.max(1, Math.ceil(countdownLeft))), cx, cy);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.font = `900 ${b.w * 0.22}px "Arial Black", "Segoe UI", sans-serif`;
+      ctx.fillText('$', cx, cy);
+      ctx.fillStyle = 'rgba(255,255,255,0.55)';
+      ctx.font = `700 ${Math.max(12, b.w * 0.06)}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+      ctx.fillText(tr('흔드는 중…', 'Shaking…'), cx, cy + b.w * 0.25);
+    }
+  }
+
+  function drawPhoneBody() {
+    const b = bodyRect;
+    // 그림자
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.6)';
+    ctx.shadowBlur = 40;
+    ctx.shadowOffsetY = 18;
+    roundRectPath(ctx, b.x, b.y, b.w, b.h, b.r);
+    ctx.fillStyle = '#1a1b1f';
+    ctx.fill();
+    ctx.restore();
+    // 옆 버튼
+    ctx.fillStyle = '#2b2d33';
+    const bw = Math.max(3, b.w * 0.018);
+    roundRectPath(ctx, b.x - bw, b.y + b.h * 0.18, bw + 2, b.h * 0.06, 2); ctx.fill();
+    roundRectPath(ctx, b.x - bw, b.y + b.h * 0.27, bw + 2, b.h * 0.1, 2); ctx.fill();
+    roundRectPath(ctx, b.x + b.w - 2, b.y + b.h * 0.24, bw + 2, b.h * 0.12, 2); ctx.fill();
+    // 몸체 테두리
+    const eg = ctx.createLinearGradient(b.x, b.y, b.x + b.w, b.y + b.h);
+    eg.addColorStop(0, '#6b6f7a');
+    eg.addColorStop(0.5, '#2a2c32');
+    eg.addColorStop(1, '#5a5e68');
+    roundRectPath(ctx, b.x, b.y, b.w, b.h, b.r);
+    ctx.lineWidth = Math.max(2, b.w * 0.012);
+    ctx.strokeStyle = eg;
+    ctx.stroke();
+    roundRectPath(ctx, b.x + 3, b.y + 3, b.w - 6, b.h - 6, b.r - 3);
+    ctx.fillStyle = '#050506';
+    ctx.fill();
+  }
+
+  function roundRectPath(g, x, y, w, h, r) {
+    r = Math.max(0, Math.min(r, w / 2, h / 2));
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  // 게임 화면 그리기 (좌표: 게임 화면 왼쪽 위가 0,0)
+  function drawGame() {
+    // 동전이 깨지는 순간 화면이 흔들림
+    const quake = reveal && reveal.opened && reveal.ot < 0.35 ? R * 0.3 * (1 - reveal.ot / 0.35) : 0;
+    ctx.save();
+    if (quake) ctx.translate((Math.random() - 0.5) * 2 * quake, (Math.random() - 0.5) * 2 * quake);
+    if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, W, H);
+
+    if (state === 'stopped') drawFloorCount();
+    drawNewModeUnder();
+
+    const half = coinSprite.half;
+    const held = coinDrag ? coinDrag.coin : null;
+    let list = drop ? coins.slice().sort((a, b) => (a.z || 0) - (b.z || 0)) : coins;
+    for (const c of list) {
+      if (c === held) continue;
+      if (reveal && c === keyCoin) continue;
+      const sx = c.x - viewX, sy = c.y - viewY;
+      if (sx < -half || sy < -half || sx > W + half || sy > H + half) continue;
+      if (c.z !== undefined) {
+        if (drop && drop.t < c.delay) continue;   // 아직 손에 있음
+        const z = Math.max(0, c.z);
+        const k = z / (R * 10);
+        // 그림자: 높을수록 멀리, 옅게
+        if (z > 0.5) {
+          ctx.save();
+          ctx.globalAlpha = 0.4 * (1 - Math.min(0.75, k));
+          ctx.fillStyle = '#000';
+          ctx.beginPath();
+          ctx.ellipse(sx + z * 0.25, sy + z * 0.45, R * (1 + k * 0.2), R * (1 + k * 0.2), 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+        const sc = 1 + k * 0.9;
+        ctx.save();
+        ctx.globalAlpha = 1 - Math.min(0.45, k * 0.5);
+        drawCoinSprite(spriteOf(c), sx, sy - z * 0.2, half * sc, c.ang || 0);
+        ctx.restore();
+        continue;
+      }
+      if (isNewMode() && drawNewModeCoin(c, sx, sy, half)) continue;
+      drawCoinSprite(spriteOf(c), sx, sy, half, c.down ? 0 : c.ang || 0);   // 뒷면 물음표는 늘 바로 서게
+    }
+    // 집어 든 동전은 맨 위에 조금 크게
+    if (held) {
+      const s = half * 1.12;
+      drawCoinSprite(spriteOf(held), held.x - viewX, held.y - viewY - R * 0.08, s, held.ang || 0);
+    }
+
+    if (reveal && keyCoin) {
+      const kx = keyCoin.x - viewX, ky = keyCoin.y - viewY;
+      const half = spriteOf(keyCoin).half;
+      const grow = 1 + 0.35 * Math.min(1, reveal.t / REV.move);
+      // 주변을 어둡게
+      const dim = Math.min(1, reveal.t / REV.move);
+      ctx.fillStyle = `rgba(5,5,20,${0.45 * dim + (reveal.opened ? 0.15 * Math.min(1, reveal.ot / 0.3) : 0)})`;
+      ctx.fillRect(0, 0, W, H);
+      if (!reveal.opened) {
+        // 가운데에서 깜빡이며 빛남 (누르기를 기다림)
+        const blink = reveal.t < REV.move ? 0 : 0.5 + 0.5 * Math.sin((reveal.t - REV.move) * 7);
+        ctx.save();
+        ctx.translate(kx, ky);
+        ctx.shadowColor = '#ffd36e';
+        ctx.shadowBlur = R * (0.4 + 1.4 * blink);
+        ctx.scale(grow, grow);
+        drawCoinSprite(spriteOf(keyCoin), 0, 0, half, keyCoin.ang || 0);
+        ctx.restore();
+        if (blink > 0) {
+          ctx.save(); ctx.globalAlpha = 0.35 * blink; ctx.fillStyle = '#fff3c4';
+          ctx.beginPath(); ctx.arc(kx, ky, R * grow, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+      } else {
+        const ot = reveal.ot, g = grow;
+        // 카드: 폭발 한가운데에서 펼쳐지며 화면을 채움
+        const k = Math.min(1, Math.max(0, (ot - REV.cardAt) / REV.cardIn));
+        if (k > 0) {
+          const e = 1 - Math.pow(1 - k, 3);
+          const m = minDim * 0.03;
+          const w = R * 2.7 + (W - m * 2 - R * 2.7) * e;
+          const h = R * 2.7 * 1.62 + (H - m * 2 - R * 2.7 * 1.62) * e;
+          const cx = kx + (W / 2 - kx) * e, cy = ky + (H / 2 - ky) * e;
+          ctx.save();
+          ctx.globalAlpha = Math.min(1, k * 2);
+          ctx.translate(cx, cy); ctx.scale(0.3 + 0.7 * e, 0.3 + 0.7 * e); ctx.translate(-cx, -cy);
+          drawTarotCard(cx, cy, w, keyCoin.card, h, keyCoin.reversed);
+          ctx.restore();
+        }
+        // 충격파 고리 두 겹
+        for (const [delay, maxR] of [[0, 7], [0.08, 4.5]]) {
+          const q = (ot - delay) / 0.45;
+          if (q > 0 && q < 1) {
+            ctx.save();
+            ctx.globalAlpha = (1 - q) * 0.9;
+            ctx.strokeStyle = '#ffe9a8';
+            ctx.lineWidth = R * 0.35 * (1 - q) + 1;
+            ctx.shadowColor = '#ffb020'; ctx.shadowBlur = R * 0.8;
+            ctx.beginPath(); ctx.arc(kx, ky, R * g * (1 + (maxR - 1) * (1 - Math.pow(1 - q, 2))), 0, Math.PI * 2); ctx.stroke();
+            ctx.restore();
+          }
+        }
+        // 큰 번쩍임
+        if (ot < 0.3) {
+          const q = ot / 0.3, rr = R * g * (1.2 + q * 4);
+          const fg = ctx.createRadialGradient(kx, ky, 0, kx, ky, rr);
+          fg.addColorStop(0, `rgba(255,255,240,${1 - q})`);
+          fg.addColorStop(0.35, `rgba(255,215,120,${0.85 * (1 - q)})`);
+          fg.addColorStop(1, 'rgba(255,140,0,0)');
+          ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(kx, ky, rr, 0, Math.PI * 2); ctx.fill();
+        }
+        // 불티: 사방으로 튀는 금빛 줄기와 별
+        for (const p of reveal.bits) {
+          if (ot > p.life) continue;
+          const q = ot / p.life, d = (1 - Math.exp(-3 * ot)) / 3;
+          const x = kx + p.vx * d, y = ky + p.vy * d + R * 4 * ot * ot;
+          ctx.save();
+          ctx.globalAlpha = 1 - q;
+          if (p.star) {
+            ctx.fillStyle = '#fff3b0'; ctx.translate(x, y); ctx.rotate(ot * 8);
+            const sr = R * 0.18 * (1 - q * 0.5);
+            ctx.beginPath();
+            for (let j = 0; j < 8; j++) { const rr = j % 2 ? sr * 0.4 : sr, aa = (j * Math.PI) / 4; j ? ctx.lineTo(Math.cos(aa) * rr, Math.sin(aa) * rr) : ctx.moveTo(rr, 0); }
+            ctx.closePath(); ctx.fill();
+          } else {
+            const vk = Math.exp(-3 * ot);
+            ctx.strokeStyle = `hsl(${p.hue}, 100%, ${60 + 35 * (1 - q)}%)`;
+            ctx.lineWidth = Math.max(1.5, R * 0.08); ctx.lineCap = 'round';
+            ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - p.vx * 0.05 * vk, y - p.vy * 0.05 * vk); ctx.stroke();
+          }
+          ctx.restore();
+        }
+        // 조각: 크기가 제각각인 조각이 빙글빙글 돌며 사방으로 날아감
+        for (const sh of reveal.shards) {
+          if (ot > sh.life) continue;
+          const q = ot / sh.life, d = (1 - Math.exp(-2.5 * ot)) / 2.5;
+          ctx.save();
+          ctx.globalAlpha = 1 - q * q;
+          ctx.translate(kx + sh.vx * d, ky + sh.vy * d + R * 9 * ot * ot);
+          ctx.rotate(sh.w * d);
+          ctx.scale(g * (1 + q * 0.3), g * (1 + q * 0.3));
+          ctx.beginPath();
+          ctx.arc(0, 0, R * sh.r1, sh.a0, sh.a1);
+          if (sh.r0 > 0) ctx.arc(0, 0, R * sh.r0, sh.a1, sh.a0, true); else ctx.lineTo(0, 0);
+          ctx.closePath(); ctx.clip();
+          drawCoinSprite(spriteOf(keyCoin), 0, 0, half, keyCoin.ang || 0);
+          ctx.restore();
+        }
+      }
+      // 3장 보기: 지금 고르는 동전 아래에 반짝이는 큰 글씨 (과거의 운 / 현재의 운 / 미래의 운)
+      if (!reveal.opened && tarot && tarot.need > 1) drawPickLabel(kx, ky + R * grow * 1.75, Math.min(1, reveal.t / REV.move));
+    }
+    drawNewModeOver();
+    drawSparks();
+    ctx.restore();
+    if (devMode) renderDev();
+  }
+
+  // 고르는 중인 카드 자리 글씨: 금빛 그라데이션, 빛이 흐르듯 반짝이고 작은 별이 튄다
+  function drawPickLabel(x, y, a) {
+    const text = tr(`${spreadPos()}의 운`, `Your ${spreadPos()}`);
+    const t = performance.now() / 1000;
+    const fs = Math.min(R * 0.95, W * 0.11);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = `900 ${fs}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const tw = ctx.measureText(text).width;
+    const grad = ctx.createLinearGradient(x - tw / 2, 0, x + tw / 2, 0);
+    const sh = ((t * 0.6) % 1.6) - 0.3;   // 빛줄기 위치
+    grad.addColorStop(0, '#f7c64a');
+    grad.addColorStop(Math.min(1, Math.max(0, sh - 0.12)), '#f7c64a');
+    grad.addColorStop(Math.min(1, Math.max(0, sh)), '#fffbe6');
+    grad.addColorStop(Math.min(1, Math.max(0, sh + 0.12)), '#f7c64a');
+    grad.addColorStop(1, '#e8a21c');
+    ctx.shadowColor = '#ffb020';
+    ctx.shadowBlur = fs * (0.35 + 0.25 * Math.sin(t * 5));
+    ctx.lineWidth = Math.max(2, fs * 0.12); ctx.strokeStyle = 'rgba(60,25,0,0.85)';
+    ctx.strokeText(text, x, y);
+    ctx.fillStyle = grad;
+    ctx.fillText(text, x, y);
+    ctx.shadowBlur = 0;
+    // 글씨 둘레에 반짝이는 작은 별
+    for (let i = 0; i < 5; i++) {
+      const ph = (t * 1.3 + i * 0.37) % 1;
+      const sx = x - tw / 2 - fs * 0.3 + ((i * 0.618) % 1) * (tw + fs * 0.6), sy = y + (i % 2 ? -1 : 1) * fs * 0.55;
+      const sr = fs * 0.16 * Math.sin(ph * Math.PI);
+      ctx.fillStyle = '#fffbe0';
+      ctx.beginPath();
+      for (let j = 0; j < 8; j++) { const rr = j % 2 ? sr * 0.3 : sr, aa = (j * Math.PI) / 4; j ? ctx.lineTo(sx + Math.cos(aa) * rr, sy + Math.sin(aa) * rr) : ctx.moveTo(sx + rr, sy); }
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // 바닥에 새겨진 숫자: 끝난 뒤에만 나타나고, 동전 밑에 깔려 있다
+  // ───────────────────────── 모드 ─────────────────────────
+  // 화면 번호와 내부 번호: 모드 1 타로 운세(3), 모드 2 로우-하이(1), 모드 3 잔돈 맞추기(0), 모드 4 동전 대결(2)
+  let mode = 0;
+  const resultEl = document.getElementById('result');
+  const modeTag = document.getElementById('modeTag');
+
+  // 운세 모드는 타로 78장을 모두 쓴다
+  const coinTotal = () => (mode === 4 ? settings.memPairs * 2 : mode === 6 ? HIDE_N : mode === 5 ? 0 : mode === 3 ? TAROT78.length : mode === 2 ? players().length * ZODIAC_PER[players().length] : settings.coins);
+  // 동전 대결에 나온 동물들 (2~12개)
+  // 결승전: 공동 우승한 동물만으로 다시 하는 판 (null이면 처음 고른 동물 전체)
+  let finalists = null;
+  const players = () => finalists || settings.zodiac;
+
+  function modeLabel() {
+    if (mode === 1) return tr('로우-하이 (2인용)', 'Low-High (2 players)');
+    if (mode === 2) return finalists ? tr(`동전 대결 · 결승전 (${finalists.length}인)`, `Coin Battle · Final (${finalists.length})`) : tr(`동전 대결 (${players().length}인용)`, `Coin Battle (${players().length} players)`);
+    if (mode === 4) return tr(`짝 맞추기 · ${settings.memPairs}짝 · ${settings.memPlayers}인`, `Memory Match · ${settings.memPairs} pairs · ${settings.memPlayers}P`);
+    if (mode === 5) return tr(`동전 튕기기 · ${flick ? flick.n : settings.zodiac.length}인`, `Coin Flick · ${flick ? flick.n : settings.zodiac.length}P`);
+    if (mode === 6) return tr('숨은 코인 찾기', 'Find the Hidden Coin');
+    if (mode === 3) return settings.tarotSpread === 3 ? tr('타로 운세 · 3장 (과거·현재·미래)', 'Tarot · 3 cards (past·present·future)') : tr('타로 운세 · 1장', 'Tarot · 1 card');
+    return tr('잔돈 맞추기 (3인용)', 'Make Change (3 players)');
+  }
+
+  function clearResult() {
+    resultFaces = false;
+    resultEl.hidden = true;
+    resultEl.className = '';
+    fortuneEl.hidden = true;
+    keyCoin = null;
+    reveal = null;
+    tarot = null; returning = [];
+  }
+
+  let finalPending = null;   // 공동 우승한 동물들 (결승전 버튼용)
+  function showResult() {
+    finalPending = null;
+    resultFaces = true;   // 얼굴 코인: 이긴 얼굴 / 진 얼굴
+    for (const c of coins) c.beh = null;
+    if (mode === 3) { showFortune(); return; }
+    if (isNewMode()) { startPlayPhase(); return; }
+    let title, sub, tone;
+    if (mode === 0) {
+      // 잔돈 맞추기: 남은 동전 수 ÷ 3의 나머지 1 → 1번, 2 → 2번, 0(나누어떨어짐) → 3번
+      const r = finalCount % 3;
+      const win = r === 0 ? 3 : r;
+      if (finalCount === 0) { title = 'DRAW'; tone = 'draw'; sub = tr('남은 동전 0개 · 다시 해요', 'No coins left · play again'); }
+      else {
+        title = `${win} WIN!`; tone = 'p' + win;
+        sub = tr(`남은 동전 ${finalCount}개 · ${finalCount} ÷ 3 나머지 ${r}`, `${finalCount} coins left · ${finalCount} ÷ 3 remainder ${r}`);
+      }
+    } else if (mode === 1) {
+      const avg = settings.coins / 2;
+      sub = tr(`화면 ${finalCount}개 · 평균 ${avg % 1 ? avg.toFixed(1) : avg}개`, `${finalCount} on screen · average ${avg % 1 ? avg.toFixed(1) : avg}`);
+      if (finalCount === 0) { title = 'DRAW'; tone = 'draw'; sub = tr('남은 동전 0개 · 다시 해요', 'No coins left · play again'); }
+      else if (finalCount > avg) { title = 'HIGH WIN!'; tone = 'high' }
+      else if (finalCount < avg) { title = 'LOW WIN!'; tone = 'low' }
+      else { title = 'DRAW'; tone = 'draw' }
+    } else {
+      // 동전 대결: 화면에 가장 많이 남은 동물이 승리. 동점이면 그중 화면 가운데에 가장 가까운 동전의 동물
+      const vis = coins.filter(isOnScreen);
+      const cnt = z => vis.filter(c => c.zod === z).length;
+      const rank = players().map(z => ({ z, n: cnt(z) })).sort((a, b) => b.n - a.n);
+      const list = rank.map(r => `${playerIcon(r.z)}${r.n}`).join(' · ');
+      if (!vis.length) { title = 'DRAW'; tone = 'draw'; sub = tr('남은 동전 0개 · 다시 해요', 'No coins left · play again'); }
+      else {
+        // 가장 많이 남은 동물이 둘 이상이면 공동 우승
+        const top = rank.filter(r => r.n === rank[0].n).map(r => r.z);
+        tone = 'win';
+        if (top.length > 1) {
+          title = `<i class="zrow">${top.map(playerIcon).join('')}</i>${tr('공동 우승!', 'TIE!')}`;
+          if (top.length > 2) tone = 'win long';
+          sub = list + `<small>${top.map(playerName).join(', ')} · ${tr(`${rank[0].n}개로 같아요`, `tied at ${rank[0].n}`)}</small>`;
+          finalPending = top;
+        } else {
+          title = `${playerIcon(top[0])} ${playerName(top[0])} WIN!`;
+          sub = list;
+        }
+      }
+    }
+    resultEl.innerHTML = `<b>${title}</b><span>${sub}</span>` +
+      (finalPending ? `<button type="button" class="btn primary final-btn" data-end="final">${tr('결승전 하기', 'Play the final')} · ${finalPending.length}${tr('인', '')}</button>` : '');
+    resultEl.className = 'show ' + tone;
+    resultEl.hidden = false;
+    jingle(tone);
+  }
+
+  // ───────────────────────── 새 게임: 짝 맞추기(4) · 동전 튕기기(5) · 숨은 코인 찾기(6) ─────────────────────────
+  // 세 게임 모두 12지신과 얼굴 코인을 섞어 쓴다. 상자는 화면 크기 그대로라 동전이 화면 밖으로 나가지 않는다.
+  const allCoinIds = () => ZODIAC.map((z, i) => i).concat(Object.keys(facePacks).map(id => 'pack:' + id));
+  const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const fmtTime = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return m ? `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}` : r.toFixed(1) + tr('초', 's'); };
+  const pName = i => tr(`${i + 1}번`, `P${i + 1}`);
+  if (!settings.best || typeof settings.best !== 'object') settings.best = {};
+  settings.memPairs = [6, 8, 12].includes(settings.memPairs) ? settings.memPairs : 8;
+  settings.memPlayers = Math.min(4, Math.max(1, Number(settings.memPlayers) || 1));
+  const HIDE_N = 54, HIDE_LIMIT = 60, FLICK_PER = 5;
+  const isNewMode = () => mode >= 4;
+  let mem = null;    // 짝 맞추기 { pairs, n, turn, scores, open, tries, t0, phase, peekT, wait, matched }
+  let hid = null;    // 숨은 코인 찾기 { target, coin, t0, phase, found, endT }
+  let flick = null;  // 동전 튕기기 { players, n, thrown, cur, aim, moving, center, rings, lineY, launch }
+
+  // 뒷면 동전 (짝 맞추기)
+  const backSprite = () => tarotSprites.memBack || (tarotSprites.memBack = makeCoinSprite(R, dpr, 'tarot', '?'));
+  // 떨어뜨리기 전 준비: 어떤 동전을 몇 개 쓸지
+  function newModeKinds() {
+    if (mode === 4) {
+      const ids = shuffle(allCoinIds()).slice(0, settings.memPairs);
+      return shuffle(ids.concat(ids));
+    }
+    if (mode === 6) {
+      const ids = allCoinIds();
+      const target = ids[Math.floor(Math.random() * ids.length)];
+      const others = ids.filter(id => id !== target);
+      const list = [];
+      for (let i = 0; list.length < HIDE_N - 1; i++) list.push(others[i % others.length]);
+      hid = { target, coin: null, phase: 'ready' };
+      return [target].concat(shuffle(list));
+    }
+    return [];
+  }
+  // 떨어뜨리기가 끝나 '시작 전'이 되었을 때
+  function newModeReady() {
+    if (mode === 4) separateCoins(40);   // 짝 맞추기: 앞면을 다 볼 수 있게 겹친 동전을 떼어 놓음
+    if (mode === 4) mem = { pairs: settings.memPairs, n: settings.memPlayers, turn: 0, scores: Array(settings.memPlayers).fill(0), open: [], tries: 0, phase: 'peek', peekT: 3, wait: 0, matched: 0 };
+    if (mode === 6 && hid) { hid.coin = coins.find(c => c.target); hid.phase = 'ready'; }
+  }
+  const canStartRound = () => !(mode === 4 && mem && (mem.phase === 'peek' || coins.some(c => c.flip)));
+  // 짝 맞추기: 동전 뒤집기 (0.3초 동안 옆으로 돌며 앞뒤가 바뀜)
+  function flipCoin(c, toDown) {
+    c.flip = { t: 0, toDown, from: !!c.down };
+    playClink(0.35, false);
+  }
+  function updateNewModeReady(dt) {
+    if (mode === 4 && mem && mem.phase === 'peek') {
+      mem.peekT -= dt;
+      if (mem.peekT <= 0) { mem.phase = 'mix'; for (const c of coins) flipCoin(c, true); }
+      updateHud();
+    }
+    updateFlipAnims(dt);
+  }
+  function updateFlipAnims(dt) {
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i];
+      if (c.flip) { c.flip.t += dt; if (c.flip.t >= 0.3) { c.down = c.flip.toDown; c.flip = null; } }
+      if (c.gone !== undefined) { c.gone += dt; if (c.gone >= 0.55) coins.splice(i, 1); }
+    }
+  }
+  // 숨은 코인 찾기: 멈춘 뒤 위층 동전 두 개가 찾을 코인 위로 미끄러져 와서 덮는다
+  function buryTarget() {
+    const t = hid && hid.coin;
+    if (!t) return;
+    const tx = t.tx !== undefined ? t.tx : t.x, ty = t.ty !== undefined ? t.ty : t.y;
+    for (const layer of [1, 2]) {
+      const near = coins.filter(c => c.layer === layer).sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))[0];
+      if (!near) continue;
+      const a = Math.random() * Math.PI * 2, d = R * (0.15 + Math.random() * 0.3);
+      near.sx = near.x; near.sy = near.y;
+      near.tx = Math.min(Math.max(tx + Math.cos(a) * d, viewX + R), viewX + W - R);
+      near.ty = Math.min(Math.max(ty + Math.sin(a) * d, viewY + R), viewY + H - R);
+    }
+  }
+  // 흔들기가 끝나고 동전이 자리를 잡은 뒤: 게임 진행 단계로
+  function startPlayPhase() {
+    state = 'play';
+    const now = performance.now() / 1000;
+    if (mode === 4) { mem.phase = 'play'; mem.t0 = now; }
+    if (mode === 6) { hid.phase = 'search'; hid.t0 = now; }
+    updateHud();
+  }
+
+  // 동전 튕기기 시작 (떨어뜨리기 없이 바로)
+  function startFlick() {
+    updateCoinRadius();
+    applyBox();
+    stopMusic();
+    clearResult();
+    coins = [];
+    drop = null; settle = null;
+    const players = settings.zodiac.slice(0, 4);
+    flick = {
+      players, n: players.length, thrown: 0, cur: null, aim: null, moving: false,
+      center: { x: viewX + W / 2, y: viewY + H * 0.38 },
+      rings: [minDim * 0.12, minDim * 0.24, minDim * 0.36], points: [50, 30, 10],
+      lineY: viewY + H * 0.68, launch: { x: viewX + W / 2, y: viewY + H * 0.845 },
+    };
+    state = 'play';
+    spawnLauncher();
+    updateHud();
+  }
+  function spawnLauncher() {
+    const p = flick.thrown % flick.n;
+    const c = makeCoin(flick.launch.x, flick.launch.y);
+    c.ang = 0; c.kind = 'zodiac'; c.zod = flick.players[p]; c.owner = p;
+    flick.cur = c;
+  }
+  const flickScoreOf = c => { const d = Math.hypot(c.x - flick.center.x, c.y - flick.center.y); for (let k = 0; k < 3; k++) if (d <= flick.rings[k]) return flick.points[k]; return 0; };
+  const flickScores = () => { const s = Array(flick.n).fill(0); for (const c of coins) if (c.gone === undefined) s[c.owner] += flickScoreOf(c); return s; };
+  const flickMaxPull = () => minDim * 0.38;
+  const FLICK_FR = () => minDim * 1.6;   // 바닥 마찰로 줄어드는 빠르기 (px/s²)
+  function launchFlick() {
+    const a = flick.aim, c = flick.cur;
+    flick.aim = null;
+    let dx = c.x - a.x, dy = c.y - a.y;
+    const len = Math.hypot(dx, dy);
+    if (len < R * 0.6) return;   // 너무 조금 당기면 취소
+    const pull = Math.min(len, flickMaxPull());
+    const vmax = Math.sqrt(2 * FLICK_FR() * H * 1.05);
+    const sp = vmax * pull / flickMaxPull();
+    c.vx = dx / len * sp; c.vy = dy / len * sp;
+    c.w = (Math.random() - 0.5) * 4;
+    coins.push(c);
+    flick.cur = null; flick.moving = true; flick.thrown++;
+    playClink(0.5, false);
+  }
+  function updateFlick(dt) {
+    updateFlipAnims(dt);
+    if (!flick.moving) return;
+    let maxSp = 0;
+    for (const c of coins) maxSp = Math.max(maxSp, Math.hypot(c.vx, c.vy));
+    const sub = Math.max(1, Math.min(12, Math.ceil(maxSp * dt / (R * 0.4))));
+    const h = dt / sub, fr = FLICK_FR();
+    for (let s = 0; s < sub; s++) {
+      for (const c of coins) {
+        const sp = Math.hypot(c.vx, c.vy);
+        if (sp > 0) { const ns = Math.max(0, sp - fr * h); c.vx *= ns / sp; c.vy *= ns / sp; }
+        c.x += c.vx * h; c.y += c.vy * h;
+        if (c.w) { c.ang = (c.ang || 0) + c.w * h; c.w *= Math.pow(0.5, h / SPIN.halfLife); }
+        wallCollide(c);
+      }
+      for (let i = 0; i < coins.length; i++) for (let j = i + 1; j < coins.length; j++) collidePair(coins[i], coins[j]);
+    }
+    if (coins.every(c => Math.hypot(c.vx, c.vy) < R * 0.15)) {
+      for (const c of coins) { c.vx = 0; c.vy = 0; c.w = 0; }
+      flick.moving = false;
+      // 선을 넘지 못한 동전은 빠진다
+      for (const c of coins) if (c.y > flick.lineY && c.gone === undefined) c.gone = 0;
+      if (flick.thrown >= FLICK_PER * flick.n) setTimeout(finishFlick, 600);
+      else spawnLauncher();
+    }
+    updateHud();
+  }
+  function finishFlick() {
+    if (mode !== 5 || state !== 'play') return;
+    const s = flickScores();
+    countRound();
+    const rows = flick.players.map((id, i) => ({ id, i, s: s[i] })).sort((a, b) => b.s - a.s);
+    let title, sub;
+    if (flick.n === 1) {
+      const key = 'flick', best = settings.best[key];
+      const isBest = best === undefined || s[0] > best;
+      if (isBest) { settings.best[key] = s[0]; saveSettings(); }
+      title = `${s[0]}${tr('점', ' pts')}`;
+      sub = isBest ? tr('🎉 최고 기록이에요!', '🎉 New best!') : tr(`최고 기록 ${best}점`, `Best ${best} pts`);
+    } else {
+      const top = rows.filter(r => r.s === rows[0].s);
+      title = top.length > 1 ? `<i class="zrow">${top.map(r => playerIcon(r.id)).join('')}</i>${tr('공동 우승!', 'TIE!')}` : `${playerIcon(top[0].id)} ${playerName(top[0].id)} WIN!`;
+      sub = rows.map(r => `${playerIcon(r.id)}${r.s}`).join(' · ');
+    }
+    endNewMode(title, sub, 'win');
+  }
+  // 게임 끝: 결과를 보여 주고 '다시 시작하기 / 처음 화면' 버튼을 띄운다
+  function endNewMode(title, sub, tone) {
+    state = 'stopped';
+    resultFaces = true;
+    resultEl.innerHTML = `<b>${title}</b><span>${sub}</span>`;
+    resultEl.className = 'show boxed ' + tone;
+    resultEl.hidden = false;
+    jingle(tone);
+    updateHud();
+  }
+
+  // 짝 맞추기·숨은 코인 찾기 진행
+  function updatePlay(dt) {
+    if (mode === 5) { updateFlick(dt); return; }
+    updateFlipAnims(dt);
+    updateFlyingCoins(dt);
+    const now = performance.now() / 1000;
+    if (mode === 4 && mem.wait > 0) {
+      mem.wait -= dt;
+      if (mem.wait <= 0) {
+        const [a, b] = mem.open;
+        mem.open = [];
+        if (a.zod === b.zod) {
+          a.gone = 0; b.gone = 0; mem.matched++; mem.scores[mem.turn]++;
+          spawnSparks(a.x, a.y, 0, -1, 0.7); spawnSparks(b.x, b.y, 0, -1, 0.7);
+          [784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.12, 0.15), i * 90));
+          if (mem.matched >= mem.pairs) setTimeout(finishMemory, 650);
+        } else {
+          flipCoin(a, true); flipCoin(b, true);
+          mem.turn = (mem.turn + 1) % mem.n;
+        }
+      }
+    }
+    if (mode === 6 && hid.phase === 'search' && now - hid.t0 >= HIDE_LIMIT) {
+      hid.phase = 'fail'; hid.endT = now;
+      coins.splice(coins.indexOf(hid.coin), 1); coins.push(hid.coin);   // 숨은 코인을 맨 위로
+      endNewMode(tr('시간 초과', 'Time up'), tr('반짝이는 곳에 숨어 있었어요', 'It was hiding where it sparkles'), 'lose');
+    }
+    updateHud();
+  }
+  function finishMemory() {
+    if (mode !== 4 || state !== 'play') return;
+    const time = performance.now() / 1000 - mem.t0;
+    let title, sub;
+    if (mem.n === 1) {
+      const key = 'mem' + mem.pairs, best = settings.best[key];
+      const isBest = !best || mem.tries < best.tries || (mem.tries === best.tries && time < best.time);
+      if (isBest) { settings.best[key] = { tries: mem.tries, time }; saveSettings(); }
+      title = tr('완성!', 'Complete!');
+      sub = tr(`뒤집은 횟수 ${mem.tries}번 · ${fmtTime(time)}`, `${mem.tries} tries · ${fmtTime(time)}`) +
+        `<small>${isBest ? tr('🎉 최고 기록이에요!', '🎉 New best!') : tr(`최고 기록 ${best.tries}번 · ${fmtTime(best.time)}`, `Best ${best.tries} tries · ${fmtTime(best.time)}`)}</small>`;
+    } else {
+      const rows = mem.scores.map((s, i) => ({ s, i })).sort((a, b) => b.s - a.s);
+      const top = rows.filter(r => r.s === rows[0].s);
+      title = top.length > 1 ? tr(`${top.map(r => pName(r.i)).join(', ')} 공동 우승!`, `${top.map(r => pName(r.i)).join(', ')} TIE!`) : `${pName(top[0].i)} WIN!`;
+      sub = rows.map(r => tr(`${pName(r.i)} ${r.s}짝`, `${pName(r.i)} ${r.s}`)).join(' · ');
+    }
+    endNewMode(title, sub, 'win');
+  }
+  // 누른 곳에서 맨 위에 있는 동전
+  function topCoinAt(p, list = coins) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      const c = list[i];
+      if (c.gone === undefined && Math.hypot(c.x - p.x, c.y - p.y) <= R * 1.05) return c;
+    }
+    return null;
+  }
+  function playDown(e) {
+    const p = toGame(e);
+    if (mode === 5) {
+      const c = flick.cur;
+      if (c && !flick.moving && Math.hypot(p.x - c.x, p.y - c.y) < R * 2.4) flick.aim = { x: p.x, y: p.y };
+      return;
+    }
+    if (mode === 6 && hid.phase === 'search') {
+      const c = topCoinAt(p);
+      if (c) {
+        coins.splice(coins.indexOf(c), 1); coins.push(c);
+        c.fly = false; c.vx = 0; c.vy = 0;
+        coinDrag = { coin: c, dx: c.x - p.x, dy: c.y - p.y, samples: [{ t: downTime, x: c.x, y: c.y }], tapped: c };
+      }
+    }
+  }
+  function playMove(e) {
+    if (mode === 5 && flick && flick.aim) { const p = toGame(e); flick.aim.x = p.x; flick.aim.y = p.y; }
+  }
+  function playUp(e, isTap, tapped) {
+    if (mode === 5) { if (flick.aim) launchFlick(); return; }
+    if (!isTap) return;
+    const p = toGame(e);
+    if (mode === 4 && mem.phase === 'play' && mem.wait <= 0 && mem.open.length < 2) {
+      const c = topCoinAt(p);
+      if (!c || !c.down || c.flip) return;
+      flipCoin(c, false);
+      mem.open.push(c);
+      if (mem.open.length === 2) { mem.tries++; mem.wait = 1.0; }
+      updateHud();
+    }
+    if (mode === 6 && hid.phase === 'search' && tapped && tapped === hid.coin) {
+      hid.phase = 'found'; hid.endT = performance.now() / 1000;
+      const time = hid.endT - hid.t0;
+      spawnSparks(tapped.x, tapped.y, 0, -1, 1);
+      const best = settings.best.hide, isBest = !best || time < best;
+      if (isBest) { settings.best.hide = time; saveSettings(); }
+      endNewMode(tr('찾았어요!', 'Found it!'), tr(`${fmtTime(time)} 만에 찾았어요`, `Found in ${fmtTime(time)}`) +
+        `<small>${isBest ? tr('🎉 최고 기록이에요!', '🎉 New best!') : tr(`최고 기록 ${fmtTime(best)}`, `Best ${fmtTime(best)}`)}</small>`, 'win');
+    }
+  }
+
+  // 안내 문구
+  function newModeHud(dev) {
+    if (state === 'ready') {
+      if (mode === 4 && mem && mem.phase === 'peek') return setHud(dev, String(Math.max(1, Math.ceil(mem.peekT))), tr('동전을 기억하세요!', 'Remember the coins!'), '');
+      const start = input.name === 'space' ? tr('클릭하고 흔들어 섞으세요', 'Click, then shake to mix') : tr('터치하고 흔들어 섞으세요', 'Tap, then shake to mix');
+      if (mode === 6) return setHud(dev, '', start, tr('흔들면 찾을 코인이 다른 동전 밑으로 숨어요', 'Shaking hides the coin under the others'));
+      return setHud(dev, '', start, tr('흔들면 뒤집힌 동전의 자리가 섞여요', 'Shaking mixes up the face-down coins'));
+    }
+    if (state !== 'play') return false;
+    if (mode === 4) {
+      const who = mem.n > 1 ? tr(`${pName(mem.turn)} 차례 · `, `${pName(mem.turn)}'s turn · `) + mem.scores.map((s, i) => `${pName(i)} ${s}`).join(' · ')
+        : tr(`두 개씩 뒤집어 같은 짝을 찾으세요 · ${mem.tries}번`, `Flip two at a time to find pairs · ${mem.tries} tries`);
+      return setHud(dev, '', '', who);
+    }
+    if (mode === 5) {
+      const msg = flick.moving ? '' : tr('동전을 뒤로 끌었다 놓아 튕기세요 · 선을 넘어야 해요', 'Pull the coin back and let go · it must cross the line');
+      return setHud(dev, '', '', msg);
+    }
+    if (mode === 6) return setHud(dev, '', '', tr('동전을 밀어 치우고, 찾으면 누르세요', 'Push coins aside and tap the coin when you find it'));
+    return false;
+  }
+
+  // 그리기: 동전 아래 (동전 튕기기 과녁)
+  function drawNewModeUnder() {
+    if (mode !== 5 || !flick) return;
+    const cx = flick.center.x - viewX, cy = flick.center.y - viewY;
+    const cols = ['rgba(255,90,80,0.55)', 'rgba(255,255,255,0.35)', 'rgba(80,150,255,0.45)'];
+    for (let k = 2; k >= 0; k--) {
+      ctx.beginPath(); ctx.arc(cx, cy, flick.rings[k], 0, Math.PI * 2);
+      ctx.fillStyle = cols[k]; ctx.fill();
+      ctx.lineWidth = Math.max(1.5, minDim * 0.006); ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.stroke();
+    }
+    ctx.save();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `800 ${minDim * 0.05}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+    ctx.fillText('50', cx, cy);
+    ctx.fillText('30', cx, cy - (flick.rings[0] + flick.rings[1]) / 2);
+    ctx.fillText('10', cx, cy - (flick.rings[1] + flick.rings[2]) / 2);
+    // 넘어야 하는 선
+    const ly = flick.lineY - viewY;
+    ctx.setLineDash([minDim * 0.03, minDim * 0.02]);
+    ctx.strokeStyle = 'rgba(255,230,150,0.75)'; ctx.lineWidth = Math.max(2, minDim * 0.008);
+    ctx.beginPath(); ctx.moveTo(0, ly); ctx.lineTo(W, ly); ctx.stroke();
+    ctx.setLineDash([]);
+    // 던지는 자리
+    ctx.beginPath(); ctx.arc(flick.launch.x - viewX, flick.launch.y - viewY, R * 1.35, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255,255,255,0.35)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+  }
+  // 그리기: 동전 위 (던질 동전과 조준선, 점수판, 찾을 코인 표시)
+  function drawNewModeOver() {
+    const now = performance.now() / 1000;
+    const half = coinSprite.half;
+    if (mode === 5 && flick) {
+      const c = flick.cur;
+      if (c) {
+        const sx = c.x - viewX, sy = c.y - viewY;
+        if (flick.aim) {
+          let dx = c.x - flick.aim.x, dy = c.y - flick.aim.y;
+          const len = Math.hypot(dx, dy);
+          if (len > 1) {
+            const pull = Math.min(len, flickMaxPull()), k = pull / flickMaxPull();
+            dx /= len; dy /= len;
+            ctx.save();
+            ctx.fillStyle = `hsl(${50 - k * 50}, 100%, 60%)`;
+            const n = 10, reach = R * 2 + k * minDim * 0.9;
+            for (let i = 1; i <= n; i++) { const t = i / n; ctx.globalAlpha = 1 - t * 0.7; ctx.beginPath(); ctx.arc(sx + dx * reach * t, sy + dy * reach * t, R * (0.16 - t * 0.08), 0, Math.PI * 2); ctx.fill(); }
+            // 당긴 줄
+            ctx.globalAlpha = 0.7; ctx.strokeStyle = '#fff'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx - dx * pull, sy - dy * pull); ctx.stroke();
+            ctx.restore();
+          }
+        } else {
+          // 기다리는 동안 숨쉬듯 빛남
+          ctx.save(); ctx.globalAlpha = 0.25 + 0.2 * Math.sin(now * 4);
+          ctx.fillStyle = '#fff3c4'; ctx.beginPath(); ctx.arc(sx, sy, R * 1.3, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        }
+        drawCoinSprite(spriteOf(c), sx, sy, half, c.ang || 0);
+      }
+      // 점수판: 코인 · 점수 · 남은 동전
+      const s = flickScores(), n = flick.n;
+      const bw = Math.min(W * 0.94, n * minDim * 0.3), x0 = (W - bw) / 2, cell = bw / n, y = H * 0.155, ir = Math.min(cell * 0.18, minDim * 0.045);
+      ctx.save();
+      ctx.fillStyle = 'rgba(0,0,0,0.35)'; roundRectPath(ctx, x0, y - ir * 1.4, bw, ir * 2.8, ir); ctx.fill();
+      for (let i = 0; i < n; i++) {
+        const cx = x0 + cell * (i + 0.5);
+        const left = FLICK_PER - Math.floor(flick.thrown / n) - (i < flick.thrown % n ? 1 : 0);
+        const turn = !flick.moving && flick.cur && flick.cur.owner === i;
+        if (turn) { ctx.strokeStyle = '#ffd36e'; ctx.lineWidth = 2; roundRectPath(ctx, x0 + cell * i + 2, y - ir * 1.3, cell - 4, ir * 2.6, ir * 0.8); ctx.stroke(); }
+        const sp = spriteOf({ zod: flick.players[i], x: 0, y: 0, vx: 0, vy: 0, ang: 0 });
+        drawCoinSprite(sp, cx - ir * 1.3, y, ir * (sp.half / R), 0);
+        ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.font = `800 ${ir * 1.05}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+        ctx.fillText(String(s[i]), cx - ir * 0.1, y - ir * 0.25);
+        ctx.font = `600 ${ir * 0.6}px system-ui, -apple-system, sans-serif`;
+        ctx.fillStyle = 'rgba(255,255,255,0.75)';
+        ctx.fillText('●'.repeat(Math.max(0, left)), cx - ir * 0.1, y + ir * 0.75);
+      }
+      ctx.restore();
+    }
+    if (mode === 6 && hid && hid.coin) {
+      const t = hid.coin;
+      if (state === 'ready') {
+        // 시작 전: 찾을 코인을 크게 보여 줌
+        ctx.save();
+        ctx.fillStyle = 'rgba(5,5,20,0.55)'; ctx.fillRect(0, H * 0.06, W, H * 0.3);
+        drawCoinSprite(spriteOf(t), W / 2, H * 0.17, half * 1.5, 0);
+        ctx.fillStyle = '#ffd36e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.font = `800 ${minDim * 0.06}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+        ctx.fillText(tr(`이 코인을 찾으세요! · ${playerName(t.zod)}`, `Find this coin! · ${playerName(t.zod)}`), W / 2, H * 0.31);
+        ctx.restore();
+      } else if (state === 'play' || state === 'countdown' || state === 'shaking' || state === 'stopped') {
+        // 왼쪽 위: 찾을 코인과 남은 시간
+        const ir = minDim * 0.06, x = ir * 1.5, y = H * 0.15;
+        ctx.save();
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; roundRectPath(ctx, x - ir * 1.2, y - ir * 1.2, ir * 6.2, ir * 2.4, ir); ctx.fill();
+        drawCoinSprite(spriteOf(t), x, y, ir * (spriteOf(t).half / R), 0);
+        const left = hid.phase === 'search' ? HIDE_LIMIT - (now - hid.t0) : hid.endT ? HIDE_LIMIT - (hid.endT - hid.t0) : HIDE_LIMIT;
+        ctx.fillStyle = left < 10 && hid.phase === 'search' ? '#ff8a7a' : '#fff';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+        ctx.font = `800 ${ir * 0.9}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+        ctx.fillText(`⏱ ${Math.max(0, Math.ceil(left))}`, x + ir * 1.4, y);
+        ctx.restore();
+        // 찾았거나 시간이 지나면: 숨은 코인 자리를 반짝이는 고리로
+        if (hid.phase === 'found' || hid.phase === 'fail') {
+          const tx = t.x - viewX, ty = t.y - viewY, k = 0.5 + 0.5 * Math.sin(now * 6);
+          ctx.save();
+          ctx.strokeStyle = `rgba(255,220,120,${0.6 + 0.4 * k})`; ctx.lineWidth = Math.max(3, R * 0.15);
+          ctx.shadowColor = '#ffb020'; ctx.shadowBlur = R * 0.8;
+          ctx.beginPath(); ctx.arc(tx, ty, R * (1.25 + 0.15 * k), 0, Math.PI * 2); ctx.stroke();
+          ctx.restore();
+        }
+      }
+    }
+  }
+  // 동전 하나 그리기: 뒤집히는 중이거나 사라지는 중이면 그에 맞게
+  function drawNewModeCoin(c, sx, sy, half) {
+    if (c.gone !== undefined) {
+      const q = Math.min(1, c.gone / 0.55);
+      ctx.save(); ctx.globalAlpha = 1 - q;
+      drawCoinSprite(spriteOf(c), sx, sy - R * 0.6 * q, half * (1 + 0.5 * q), c.ang || 0);
+      ctx.restore();
+      return true;
+    }
+    if (c.flip) {
+      const p = Math.min(1, c.flip.t / 0.3);
+      const showDown = p < 0.5 ? c.flip.from : c.flip.toDown;
+      const save = c.down; c.down = showDown;
+      const sp = spriteOf(c); c.down = save;
+      ctx.save(); ctx.translate(sx, sy); ctx.scale(Math.max(0.04, Math.abs(Math.cos(p * Math.PI))), 1);
+      drawCoinSprite(sp, 0, 0, half * (1 + 0.15 * Math.sin(p * Math.PI)), showDown ? 0 : c.ang || 0);
+      ctx.restore();
+      return true;
+    }
+    return false;
+  }
+
+  // ───────────────────────── 모드 1: 타로 운세 (내부 번호 3) ─────────────────────────
+  const fortuneEl = document.getElementById('fortune');
+  let keyCoin = null;
+  // 타로: 흔들기가 끝나면 화면 안 동전 중 하나를 직접 고른다.
+  // 고른 동전은 가운데로 와서 깜빡이고(다른 동전을 누르면 바꿈), 한 번 더 누르면 깨지면서 카드가 나온다.
+  // 깨진 동전은 판에서 사라진다. 3장 보기는 과거 → 현재 → 미래 차례로 고른다.
+  let reveal = null;   // { sx, sy, t, opened, ot, shards, played }
+  let tarot = null;    // { need: 1|3, at: 몇 번째 카드, vis: 멈췄을 때 화면 안 동전 수, phase: 'pick'|'card' }
+  let returning = [];  // 바꿔 고를 때 제자리로 돌아가는 동전들 { c, fx, fy, tx, ty, t }
+  const REV = { move: 0.5, shatter: 0.95, cardAt: 0.28, cardIn: 0.5 };
+  const SPREAD_POS_KO = ['과거', '현재', '미래'], SPREAD_POS_EN = ['Past', 'Present', 'Future'];
+  const SPREAD_POS = new Proxy([], { get: (t, k) => (/^\d+$/.test(k) ? tr(SPREAD_POS_KO[k], SPREAD_POS_EN[k]) : t[k]) });
+  const spreadPos = () => (tarot && tarot.need > 1 ? SPREAD_POS[tarot.at] : '');
+  const tarotPicking = () => mode === 3 && state === 'stopped' && tarot && tarot.phase === 'pick';
+  function showFortune() {
+    const vis = coins.filter(isOnScreen);
+    const need = settings.tarotSpread === 3 ? 3 : 1;
+    // 화면 안 동전이 필요한 장수보다 적으면 밖에서 끌어오지 않고, 고르기 전에 미리 다시 하도록 안내한다
+    if (vis.length < need) { showMissing(need); return; }
+    tarot = { need, at: 0, vis: vis.length, phase: 'pick' };
+    hudCache = ''; updateHud();
+  }
+  function showMissing(need) {
+    const text = tr(`화면 안에 남은 동전이 ${need}개보다 적어서<br>카드를 고를 수 없어요.<br>다시 시작해 주세요.`,
+      `Fewer than ${need} coin${need > 1 ? 's are' : ' is'} left on screen,<br>so there is no card to pick.<br>Please play again.`);
+    fortuneEl.classList.remove('art-bg', 'full');
+    fortuneEl.innerHTML = `
+      <div class="fc-scroll fc-missing">
+        <div class="fc-pos">${tr('카드가 없어요', 'No card')}</div>
+        <p class="f-text">${text}</p>
+      </div>
+      <div class="fc-btns">
+        <button type="button" class="btn primary" data-end="again">${tr('다시 시작하기', 'Play again')}</button>
+        <button type="button" class="btn" data-end="title">${tr('처음 화면', 'Home')}</button>
+      </div>`;
+    fortuneEl.hidden = false;
+    jingle('draw');
+  }
+  // 누른 곳의 (화면 안) 동전: 가운데에 와 있는 동전이 맨 위
+  function tarotCoinAt(p) {
+    if (keyCoin && Math.hypot(p.x - keyCoin.x, p.y - keyCoin.y) <= R * 1.5) return keyCoin;
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i];
+      if (c !== keyCoin && isOnScreen(c) && Math.hypot(c.x - p.x, c.y - p.y) <= R * 1.05) return c;
+    }
+    return null;
+  }
+  function selectTarotCoin(c) {
+    if (!tarotPicking() || (reveal && reveal.opened)) return;
+    if (c === keyCoin) { if (reveal && reveal.t >= REV.move) openReveal(); return; }
+    // 먼저 고른 동전은 제자리로
+    if (keyCoin && reveal) returning.push({ c: keyCoin, fx: keyCoin.x, fy: keyCoin.y, tx: reveal.sx, ty: reveal.sy, t: 0 });
+    returning = returning.filter(r => r.c !== c);
+    keyCoin = c;
+    cardImg(c.card);   // 깨뜨리기 전에 카드 그림을 미리 불러 둔다
+    c.reversed = Math.cos(c.ang || 0) < 0;   // 거꾸로(90도 넘게 돌아간 채) 멈춘 동전은 역방향
+    coins.splice(coins.indexOf(c), 1); coins.push(c);   // 맨 위에 그려지도록
+    reveal = { sx: c.x, sy: c.y, t: 0, opened: false };
+    beep(520, 0.05, 0.05);
+    hudCache = ''; updateHud();
+  }
+  // 가운데 동전을 한 번 더 눌렀을 때: 깨지면서 카드가 나온다
+  function openReveal() {
+    if (!reveal || reveal.opened) return;
+    reveal.opened = true; reveal.ot = 0;
+    // 폭발: 크기가 제각각인 조각(안쪽·바깥쪽) + 불티 + 충격파
+    const rnd = (a, b) => a + Math.random() * (b - a);
+    const shards = [], sec = 12;
+    for (let i = 0; i < sec; i++) {
+      const a0 = (i / sec) * Math.PI * 2 + rnd(-0.12, 0.12), a1 = ((i + 1) / sec) * Math.PI * 2 + rnd(-0.12, 0.12);
+      const cut = rnd(0.35, 0.6);
+      for (const [r0, r1, fast] of [[0, cut, 0.6], [cut, 1.05, 1]]) {
+        const am = (a0 + a1) / 2 + rnd(-0.2, 0.2), sp = R * rnd(14, 30) * fast;
+        shards.push({ a0, a1, r0, r1, vx: Math.cos(am) * sp, vy: Math.sin(am) * sp - R * rnd(2, 6), w: rnd(-14, 14), life: rnd(0.6, 0.95) });
+      }
+    }
+    const bits = [];
+    for (let i = 0; i < 46; i++) {
+      const a = rnd(0, Math.PI * 2), sp = R * rnd(14, 42);
+      bits.push({ vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: rnd(0.35, 0.8), hue: rnd(35, 55), star: Math.random() < 0.3 });
+    }
+    reveal.shards = shards; reveal.bits = bits;
+    playClink(1, true); beep(880, 0.06, 0.07);
+    if (settings.vibrate && navigator.vibrate) { try { navigator.vibrate(40); } catch (e) { /* 무시 */ } }
+    hudCache = ''; updateHud();
+  }
+  // 풀이를 보고 "다음"을 누르면: 깨진 동전은 치우고 다음 카드를 고르는 차례
+  function nextCard() {
+    if (!tarot || tarot.at >= tarot.need - 1) return;
+    fortuneEl.hidden = true;
+    removeBroken();
+    tarot.at++; tarot.phase = 'pick';
+    hudCache = ''; updateHud();
+  }
+  function removeBroken() {
+    if (keyCoin) { const i = coins.indexOf(keyCoin); if (i >= 0) coins.splice(i, 1); }
+    keyCoin = null; reveal = null;
+  }
+
+  function updateReveal(dt) {
+    for (const r of returning) {
+      r.t = Math.min(1, r.t + dt / 0.35);
+      const e = 1 - Math.pow(1 - r.t, 3);
+      r.c.x = r.fx + (r.tx - r.fx) * e; r.c.y = r.fy + (r.ty - r.fy) * e;
+    }
+    returning = returning.filter(r => r.t < 1);
+    if (!reveal) return;
+    reveal.t += dt;
+    const k = Math.min(1, reveal.t / REV.move);
+    const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+    keyCoin.x = reveal.sx + (viewX + W / 2 - reveal.sx) * e;
+    keyCoin.y = reveal.sy + (viewY + H * 0.4 - reveal.sy) * e;
+    if (reveal.t >= REV.move && !reveal.waiting && !reveal.opened) { reveal.waiting = true; hudCache = ''; updateHud(); }
+    if (reveal.opened) {
+      reveal.ot += dt;
+      if (!reveal.played && reveal.ot >= Math.max(REV.shatter, REV.cardAt + REV.cardIn)) {
+        reveal.played = true;
+        tarot.phase = 'card';
+        fillFortune(tarot.vis);
+        jingle('win');
+      }
+    }
+  }
+
+  // 카드 한 장의 글 (지금 언어로)
+  const cardText = idx => {
+    const t = Object.assign({}, TAROT78[idx], settings.lang === 'ko' ? {} : window.TAROT_DATA_EN.list[idx]);
+    const pic = (window.TAROT_PICS || [])[idx];   // 실제 카드 그림을 보고 쓴 설명
+    if (pic) t.pic = settings.lang === 'ko' ? pic[0] : pic[1];
+    return t;
+  };
+  function luckOf(visCount) {
+    const ratio = visCount / coinTotal();
+    const lv = ratio >= 0.7 ? 5 : ratio >= 0.5 ? 4 : ratio >= 0.3 ? 3 : ratio >= 0.1 ? 2 : 1;
+    const name = tr(['', '잔잔한 운', '작은 행운', '좋은 운', '큰 행운', '대박 행운'], ['', 'Quiet luck', 'A little luck', 'Good luck', 'Great luck', 'Jackpot luck'])[lv];
+    return { lv, name, stars: '★'.repeat(lv) + '☆'.repeat(5 - lv) };
+  }
+  // 조언과 행운의 색·숫자·물건 (한 번 정하면 언어를 바꿔도 같은 것을 보여 주도록 번호로 기억)
+  function luckyExtra(lv) {
+    if (!tarot.extra) tarot.extra = { a: Math.floor(Math.random() * 3), c: Math.floor(Math.random() * 10), n: 1 + Math.floor(Math.random() * 9), i: Math.floor(Math.random() * 10) };
+    const x = tarot.extra;
+    const adviceKo = {
+      1: ['오늘은 무리하지 말고 기본에 충실하면 충분해요.', '작은 일부터 하나씩 정리해 보세요.', '쉬어 가는 것도 운을 모으는 방법이에요.'],
+      2: ['작은 친절이 뜻밖의 행운으로 돌아와요.', '가까운 사람에게 먼저 연락해 보세요.', '오후로 갈수록 기운이 좋아져요.'],
+      3: ['미뤄 둔 일을 시작하기 좋은 타이밍이에요.', '새로운 사람과의 대화에서 힌트를 얻어요.', '평소와 다른 길로 가 보면 좋은 일이 생겨요.'],
+      4: ['자신 있게 의견을 말해 보세요. 귀 기울여 줄 거예요.', '작은 도전이 큰 성과로 이어지는 날이에요.', '기다리던 소식이 들려올 수 있어요.'],
+      5: ['무엇을 해도 잘 풀리는 날! 큰 결정을 해도 좋아요.', '행운이 활짝 열렸어요. 하고 싶던 일을 바로 해 보세요.', '주변에 좋은 기운을 나눠 주면 두 배로 돌아와요.'],
+    }[lv];
+    const adviceEn = {
+      1: ['Take it easy today; sticking to the basics is enough.', 'Tidy up small things one at a time.', 'Resting is also a way to gather luck.'],
+      2: ['A small kindness comes back as unexpected luck.', 'Reach out to someone close first.', 'Your energy gets better as the afternoon goes on.'],
+      3: ['A good time to start what you put off.', 'A chat with someone new gives you a hint.', 'Take a different route than usual and something good happens.'],
+      4: ['Share your opinion with confidence. People will listen.', 'A small challenge leads to a big result today.', 'The news you were waiting for may arrive.'],
+      5: ['Everything goes your way today! Even big decisions are fine.', 'Luck is wide open. Do what you have wanted to do right now.', 'Share your good energy and it comes back double.'],
+    }[lv];
+    const colors = tr(['빨강', '주황', '노랑', '초록', '하늘색', '파랑', '보라', '분홍', '흰색', '금색'], ['red', 'orange', 'yellow', 'green', 'sky blue', 'blue', 'purple', 'pink', 'white', 'gold']);
+    const items = tr(['동전', '손수건', '열쇠고리', '향기 좋은 차', '노트', '이어폰', '사탕', '거울', '연필', '꽃'], ['a coin', 'a handkerchief', 'a key ring', 'fragrant tea', 'a notebook', 'earphones', 'candy', 'a mirror', 'a pencil', 'a flower']);
+    return `<p class="f-advice">💬 ${tr(adviceKo, adviceEn)[x.a]}</p>
+      <p class="f-lucky">${tr('행운의 색', 'Lucky color')} <b>${colors[x.c]}</b> · ${tr('숫자', 'number')} <b>${x.n}</b> · ${tr('물건', 'item')} <b>${items[x.i]}</b></p>`;
+  }
+  // 깨뜨린 동전의 카드 풀이 (3장 보기는 뽑은 카드를 차례로 기억해 둔다)
+  function fillFortune(visCount) {
+    if (!tarot.drawn) tarot.drawn = [];
+    tarot.drawn[tarot.at] = { idx: keyCoin.card, rev: !!keyCoin.reversed };
+    showCard(tarot.at, false);
+  }
+  // at번째 카드 풀이 보여 주기. review: 전체 풀이에서 다시 보는 중
+  function showCard(at, review) {
+    const { idx, rev } = tarot.drawn[at];
+    const card = cardText(idx);
+    const pos = tarot.need > 1 ? SPREAD_POS[at] : '';
+    const last = at >= tarot.need - 1;
+    const luck = luckOf(tarot.vis);
+    const home = `<button type="button" class="btn" data-end="title">${tr('처음 화면', 'Home')}</button>`;
+    const btns = review ? `<button type="button" class="btn primary" data-end="summary">${tr('전체 풀이로 돌아가기', 'Back to overall reading')}</button>`
+      : tarot.need === 1 ? `<button type="button" class="btn primary" data-end="again">${tr('다시 시작하기', 'Play again')}</button>${home}`
+      : last ? `<button type="button" class="btn primary" data-end="summary">${tr('전체 풀이 보기', 'See the overall reading')}</button>${home}`
+      : `<button type="button" class="btn primary" data-end="next">${tr(`다음: ${SPREAD_POS[at + 1]} 카드`, `Next: ${SPREAD_POS[at + 1]} card`)}</button>${home}`;
+    // 카드 그림을 화면 전체에 깔고 글씨는 검은 테두리로 그 위에 (그림이 없으면 예전 모양)
+    const im = cardImg(idx, () => { if (!fortuneEl.hidden && tarot.drawn[at] && !fortuneEl.querySelector('.fc-bg')) showCard(at, review); });
+    fortuneEl.classList.toggle('art-bg', !!im);
+    fortuneEl.classList.remove('full');
+    const posHtml = pos ? `<div class="fc-pos">${pos} <small>${at + 1} / ${tarot.need}</small></div>` : '';
+    const body = `
+        <div class="fc-name"><b>${im ? `<i class="fc-num">${card.roman}</i> ` : ''}${tr(card.ko, card.en)}${rev ? ` <em class="fc-rev">${tr('역방향', 'Reversed')}</em>` : ''}</b><small>${tr(card.en + ' · ', '')}${rev ? card.keyRev : card.key}</small></div>
+        <p class="fc-pic">🖼 ${card.pic}</p>
+        ${tarot.need === 1 ? `<div class="fc-luck"><span>${tr('행운 지수', 'Luck')}</span><b>${luck.stars}</b><small>${luck.name} · ${tr(`남은 동전 ${tarot.vis}개`, `${tarot.vis} coins left`)}</small></div>` : ''}
+        <p class="f-text">${rev ? card.textRev : card.text}</p>
+        ${tarot.need === 1 ? luckyExtra(luck.lv) : ''}`;
+    fortuneEl.innerHTML = im
+      ? `<div class="fc-bg${rev ? ' rev' : ''}"><img src="${im.src}" alt=""></div>
+      ${posHtml}
+      <div class="fc-scroll"><div class="fc-gap"></div><div class="fc-text">${body}</div><div class="fc-tail"></div></div>
+      <div class="fc-btns">${btns}</div>`
+      : `<div class="fc-scroll">
+        ${posHtml}
+        <div class="fc-roman">${card.roman}</div>
+        <canvas class="fc-art${rev ? ' rev' : ''}"></canvas>
+        ${body}
+      </div>
+      <div class="fc-btns">${btns}</div>`;
+    fortuneEl.hidden = false;
+    fitArtScroll();
+    paintFortuneArt(idx, rev);
+  }
+  // 그림 풀이: 글은 처음에 화면 아래에 두고, 짧아도 위로 밀어 올릴 수 있게. 글 맨 위가 화면 위에 닿으면 멈춤
+  function fitArtScroll() {
+    const sc = fortuneEl.querySelector('.art-bg .fc-scroll');
+    if (!sc) return;
+    const gap = sc.querySelector('.fc-gap'), tail = sc.querySelector('.fc-tail'), txt = sc.querySelector('.fc-text');
+    const room = Math.max(0, sc.clientHeight - txt.offsetHeight);
+    gap.style.height = room + 'px';
+    tail.style.height = room + 'px';
+    sc.scrollTop = 0;
+  }
+  window.addEventListener('resize', () => { if (fortuneEl && !fortuneEl.hidden) fitArtScroll(); });
+
+  // ── 3장 보기 전체 풀이: 세 장을 나란히 놓고 흐름·주제·결론을 정리 (카드 조합에 따른 규칙) ──
+  const SUIT_THEME = {
+    wands: ['열정과 일', '하고 싶은 일과 도전에 힘이 실려 있어요. 망설이기보다 움직일 때 운이 따라와요.', 'passion and work', 'Your energy is on goals and challenges. Luck follows when you act rather than hesitate.'],
+    cups: ['마음과 관계', '사람과 감정이 이야기의 중심이에요. 가까운 사람과 마음을 나누는 데서 답을 찾게 돼요.', 'feelings and relationships', 'People and emotions are at the heart of it. You will find answers by sharing your heart with those close to you.'],
+    swords: ['생각과 결단', '머릿속 고민과 선택이 중심이에요. 생각을 정리하고 분명하게 결정하면 길이 열려요.', 'thoughts and decisions', 'Worries and choices are at the center. Sort out your thoughts and decide clearly, and the way opens.'],
+    pentacles: ['돈과 현실', '돈, 일, 생활 같은 현실적인 문제가 중심이에요. 꾸준히 쌓아 가는 것이 가장 큰 힘이에요.', 'money and daily life', 'Practical matters like money, work and daily life are central. Steady effort is your greatest strength.'],
+  };
+  function readingSummary() {
+    const d = tarot.drawn.map(x => ({ ...x, c: cardText(x.idx) }));
+    const kw = x => (x.rev ? x.c.keyRev : x.c.key);
+    const [p, c, f] = d;
+    const nRev = d.filter(x => x.rev).length;
+    // 흐름
+    let flow;
+    if (nRev === 0) flow = tr('세 장 모두 정방향이에요. 과거부터 미래까지 기운이 막힘없이 이어지는 흐름이니, 지금의 방향을 믿고 그대로 나아가세요.', 'All three cards are upright. Energy flows freely from past to future, so trust your direction and keep going.');
+    else if (nRev === 3) flow = tr('세 장 모두 역방향이에요. 지금은 기운이 잠시 막혀 있는 때라 서두르기보다 정리하고 점검하는 게 좋아요. 막힌 만큼 풀릴 때는 시원하게 풀려요.', 'All three cards are reversed. Energy is blocked for now, so review and tidy up rather than rush. When it opens, it will open wide.');
+    else if (c.rev && !p.rev && !f.rev) flow = tr('지금이 고비예요. 순조롭던 흐름이 잠시 걸려 있지만, 미래 카드가 바로 서 있어 이 시기만 넘기면 다시 잘 풀려요.', 'You are at a hurdle right now. The flow is briefly snagged, but the upright future card says it smooths out once you get past this.');
+    else if (f.rev) flow = tr('좋은 흐름이 이어지다 앞날에 걸림돌이 하나 보여요. 미리 알고 대비하면 충분히 넘을 수 있어요.', 'Things go along well, but a stumbling block shows up ahead. Knowing it in advance, you can get past it.');
+    else flow = tr('어려움을 지나 점점 나아지는 흐름이에요. 지난 일은 털어 내고 앞을 보면 좋은 일이 기다려요.', 'A flow that improves after hard times. Let go of the past and look ahead; something good is waiting.');
+    const story = tr(`과거의 「${kw(p)}」에서 현재의 「${kw(c)}」를 지나 미래의 「${kw(f)}」로 이어져요.`, `From "${kw(p)}" in the past, through "${kw(c)}" now, toward "${kw(f)}" ahead.`);
+    // 중심 주제
+    const majors = d.filter(x => x.c.major).length;
+    const count = {}; d.forEach(x => { if (!x.c.major) count[x.c.suit] = (count[x.c.suit] || 0) + 1; });
+    const top = Object.keys(count).sort((a, b) => count[b] - count[a])[0];
+    let theme;
+    if (majors >= 2) theme = tr(`메이저 카드가 ${majors}장이나 나왔어요. 작은 일보다 인생의 큰 흐름이 움직이는 중요한 시기예요.`, `${majors} Major Arcana cards appeared. This is an important time when the big currents of your life are moving.`);
+    else if (top && count[top] >= 2) { const t = SUIT_THEME[top]; theme = tr(`중심 주제는 「${t[0]}」이에요. ${t[1]}`, `The main theme is ${t[2]}. ${t[3]}`); }
+    else theme = tr('일, 마음, 생각, 현실이 고르게 섞여 있어요. 한쪽에 치우치지 않고 균형을 지키는 것이 중요해요.', 'Work, feelings, thoughts and daily life are evenly mixed. Keeping your balance matters most.');
+    const conclusion = f.rev ? f.c.textRev : f.c.text;
+    return { flow, story, theme, conclusion, nRev };
+  }
+  function showSummary() {
+    const luck = luckOf(tarot.vis);
+    const r = readingSummary();
+    fortuneEl.classList.remove('art-bg');
+    fortuneEl.classList.add('full');   // 전체 풀이: 화면 가득
+    const cards = tarot.drawn.map((x, i) => {
+      const c = cardText(x.idx);
+      return `<button type="button" class="sum-card" data-end="review" data-at="${i}">
+        <span class="sum-pos">${SPREAD_POS[i]}</span>
+        <span class="sum-face"><i>${c.roman}</i><canvas></canvas></span>
+        <b>${tr(c.ko, c.en)}</b>${x.rev ? `<em class="fc-rev">${tr('역방향', 'Reversed')}</em>` : ''}</button>`;
+    }).join('');
+    fortuneEl.innerHTML = `
+      <div class="fc-scroll">
+        <div class="fc-pos">${tr('전체 풀이', 'Overall reading')}</div>
+        <div class="sum-row">${cards}</div>
+        <p class="sum-tip">${tr('카드를 누르면 그 카드의 풀이를 다시 볼 수 있어요', 'Tap a card to read it again')}</p>
+        <div class="fc-luck"><span>${tr('행운 지수', 'Luck')}</span><b>${luck.stars}</b><small>${luck.name} · ${tr(`남은 동전 ${tarot.vis}개`, `${tarot.vis} coins left`)} · ${tr(`정방향 ${3 - r.nRev}장 · 역방향 ${r.nRev}장`, `${3 - r.nRev} upright · ${r.nRev} reversed`)}</small></div>
+        <div class="sum-sec"><h4>${tr('흐름', 'The flow')}</h4><p>${r.story}<br>${r.flow}</p></div>
+        <div class="sum-sec"><h4>${tr('중심 주제', 'Main theme')}</h4><p>${r.theme}</p></div>
+        <div class="sum-sec"><h4>${tr('앞으로', 'Looking ahead')}</h4><p>${r.conclusion}</p></div>
+        ${luckyExtra(luck.lv)}
+      </div>
+      <div class="fc-btns">
+        <button type="button" class="btn primary" data-end="again">${tr('다시 시작하기', 'Play again')}</button>
+        <button type="button" class="btn" data-end="title">${tr('처음 화면', 'Home')}</button>
+      </div>`;
+    fortuneEl.hidden = false;
+    fortuneEl.querySelector('.fc-scroll').scrollTop = 0;
+    // 작은 카드 그림
+    fortuneEl.querySelectorAll('.sum-card canvas').forEach((cv, i) => {
+      const { idx, rev } = tarot.drawn[i];
+      const cw = Math.max(10, cv.clientWidth), ch = Math.max(10, cv.clientHeight);
+      cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+      const g = cv.getContext('2d');
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const im = cardImg(idx, () => { if (cv.isConnected) showSummary(); });
+      if (im) {
+        const face = cv.parentElement; face.classList.add('pic');
+        const fw = face.clientWidth, fh = face.clientHeight;
+        cv.width = Math.round(fw * dpr); cv.height = Math.round(fh * dpr);
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        drawCardPicture(g, im, idx, 0, 0, fw, fh, rev, false, false);
+        return;
+      }
+      g.translate(cw / 2, ch / 2);
+      if (rev) g.rotate(Math.PI);
+      drawTarotArt(idx, Math.min(cw, ch) * 0.4, g);
+    });
+  }
+
+  // 운세 카드 안의 그림 칸 그리기
+  function paintFortuneArt(idx, rev) {
+    const cv = fortuneEl.querySelector('.fc-art');
+    if (!cv) return;
+    const cw = Math.max(10, cv.clientWidth), ch = Math.max(10, cv.clientHeight);
+    cv.width = Math.round(cw * dpr); cv.height = Math.round(ch * dpr);
+    const c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const im = cardImg(idx, () => { if (cv.isConnected) paintFortuneArt(idx, rev); });
+    if (im) {
+      cv.classList.remove('rev');
+      const pad = 6, h = ch - pad * 2, w = Math.min(cw - pad * 2, h * 2 / 3), hh = w * 1.5;
+      drawCardPicture(c, im, idx, (cw - w) / 2, (ch - hh) / 2, w, hh, rev, true);
+      const ro = fortuneEl.querySelector('.fc-roman'); if (ro) ro.hidden = true;
+      return;
+    }
+    let seed = idx * 97 + 13;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    c.fillStyle = 'rgba(255,240,200,0.55)';
+    for (let i = 0; i < 30; i++) { c.beginPath(); c.arc(cw * rnd(), ch * rnd(), Math.min(cw, ch) * (0.004 + rnd() * 0.008), 0, Math.PI * 2); c.fill(); }
+    c.translate(cw / 2, ch / 2);
+    if (rev) c.rotate(Math.PI);   // 역방향: 그림이 거꾸로
+    drawTarotArt(idx, Math.min(cw, ch) * 0.36, c);
+  }
+
+  // 타로 카드 그리기 (가운데 cx, cy / 가로 w)
+  function drawTarotCard(cx, cy, w, idx, h = w * 1.62, rev = false) {
+    const im = cardImg(idx);
+    if (im) { drawCardPicture(ctx, im, idx, cx - w / 2, cy - h / 2, w, h, rev, true); return; }
+    if (rev) { ctx.save(); ctx.translate(cx, cy); ctx.rotate(Math.PI); ctx.translate(-cx, -cy); drawTarotCard(cx, cy, w, idx, h); ctx.restore(); return; }
+    const x = cx - w / 2, y = cy - h / 2;
+    const card = TAROT78[idx];
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = w * 0.12; ctx.shadowOffsetY = w * 0.04;
+    roundRectPath(ctx, x, y, w, h, w * 0.07);
+    const bg = ctx.createLinearGradient(x, y, x, y + h);
+    bg.addColorStop(0, '#2a1a63'); bg.addColorStop(0.55, '#1b0f45'); bg.addColorStop(1, '#0e0828');
+    ctx.fillStyle = bg; ctx.fill();
+    ctx.restore();
+    // 금색 테두리 두 줄
+    ctx.save();
+    ctx.strokeStyle = '#d9b45a'; ctx.lineWidth = Math.max(1.5, w * 0.018);
+    roundRectPath(ctx, x + w * 0.04, y + w * 0.04, w * 0.92, h - w * 0.08, w * 0.05); ctx.stroke();
+    ctx.lineWidth = Math.max(1, w * 0.006);
+    roundRectPath(ctx, x + w * 0.07, y + w * 0.07, w * 0.86, h - w * 0.14, w * 0.04); ctx.stroke();
+    // 배경 별빛
+    let seed = idx * 97 + 13;
+    const rnd = () => { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
+    ctx.fillStyle = 'rgba(255,240,200,0.55)';
+    for (let i = 0; i < 26; i++) {
+      ctx.beginPath();
+      ctx.arc(x + w * (0.12 + rnd() * 0.76), y + h * (0.16 + rnd() * 0.62), w * (0.004 + rnd() * 0.008), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // 위: 로마 숫자, 아래: 이름
+    ctx.fillStyle = '#f6d77a';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.font = `700 ${w * 0.11}px Georgia, "Times New Roman", serif`;
+    ctx.fillText(card.roman, cx, y + h * 0.085);
+    ctx.fillStyle = 'rgba(217,180,90,0.25)';
+    ctx.fillRect(x + w * 0.1, y + h * 0.53, w * 0.8, Math.min(h * 0.085, w * 0.14));
+    ctx.fillStyle = '#f6d77a';
+    const cardName = tr(card.ko, card.en);
+    let fs = w * 0.1;
+    ctx.font = `800 ${fs}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+    const tw = ctx.measureText(cardName).width;
+    if (tw > w * 0.76) { fs *= (w * 0.76) / tw; ctx.font = `800 ${fs}px system-ui, -apple-system, "Malgun Gothic", sans-serif`; }   // 긴 영어 이름은 줄여서
+    ctx.fillText(cardName, cx, y + h * 0.53 + Math.min(h * 0.085, w * 0.14) / 2);
+    // 그림
+    ctx.translate(cx, y + h * 0.3);
+    drawTarotArt(idx, Math.min(w, h / 1.62) * 0.3);
+    ctx.restore();
+  }
+
+  // 그림 카드: 그림을 둥근 카드 모양에 꽉 채우고(역방향이면 그림만 거꾸로) 금색 테두리, 아래 띠에 번호·이름
+  function drawCardPicture(c, im, idx, x, y, w, h, rev, shadow, band = true) {
+    const card = TAROT78[idx];
+    const r = w * 0.06;
+    c.save();
+    if (shadow) { c.shadowColor = 'rgba(0,0,0,0.6)'; c.shadowBlur = w * 0.12; c.shadowOffsetY = w * 0.04; }
+    roundRectPath(c, x, y, w, h, r); c.fillStyle = '#140b33'; c.fill();
+    c.restore();
+    c.save();
+    roundRectPath(c, x, y, w, h, r); c.clip();
+    // 그림 비율(2:3)을 지키며 카드를 꽉 채움
+    const s = Math.max(w / im.naturalWidth, h / im.naturalHeight);
+    const iw = im.naturalWidth * s, ih = im.naturalHeight * s;
+    c.save();
+    c.translate(x + w / 2, y + h / 2);
+    if (rev) c.rotate(Math.PI);   // 역방향: 그림만 거꾸로, 이름 띠는 바로
+    c.drawImage(im, -iw / 2, -ih / 2, iw, ih);
+    c.restore();
+    if (band) {
+      const bh = Math.max(h * 0.1, 14);
+      const gr = c.createLinearGradient(0, y + h - bh * 1.6, 0, y + h);
+      gr.addColorStop(0, 'rgba(10,5,30,0)'); gr.addColorStop(0.45, 'rgba(10,5,30,0.78)'); gr.addColorStop(1, 'rgba(10,5,30,0.92)');
+      c.fillStyle = gr; c.fillRect(x, y + h - bh * 1.6, w, bh * 1.6);
+      const label = `${card.roman} · ${tr(card.ko, card.en)}`;
+      let fs = Math.min(bh * 0.5, w * 0.075);
+      const font = () => `800 ${fs}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+      c.font = font();
+      const tw = c.measureText(label).width;
+      if (tw > w * 0.84) { fs *= (w * 0.84) / tw; c.font = font(); }
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.shadowColor = 'rgba(0,0,0,0.8)'; c.shadowBlur = fs * 0.4;
+      c.fillStyle = '#f6d77a';
+      c.fillText(label, x + w / 2, y + h - bh * 0.55);
+      c.shadowBlur = 0;
+    }
+    c.restore();
+    // 금색 테두리
+    c.save();
+    c.strokeStyle = '#d9b45a'; c.lineWidth = Math.max(1.5, w * 0.016);
+    roundRectPath(c, x + c.lineWidth / 2, y + c.lineWidth / 2, w - c.lineWidth, h - c.lineWidth, r); c.stroke();
+    c.strokeStyle = 'rgba(246,215,122,0.45)'; c.lineWidth = Math.max(1, w * 0.005);
+    roundRectPath(c, x + w * 0.035, y + w * 0.035, w * 0.93, h - w * 0.07, r * 0.7); c.stroke();
+    c.restore();
+  }
+
+  // 카드 그림 (가운데 0,0, 크기 단위 u). 금색 선 그림.
+  function drawTarotArt(idx, u, c = ctx) {
+    const G = '#f6d77a', G2 = '#ffb347', W = '#fff3d6', B = '#8fd3ff';
+    const lw = Math.max(1.2, u * 0.06);
+    c.lineWidth = lw; c.lineJoin = 'round'; c.lineCap = 'round';
+    const circle = (x, y, r, fill, stroke) => { c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); if (fill) { c.fillStyle = fill; c.fill(); } if (stroke) { c.strokeStyle = stroke; c.stroke(); } };
+    const line = (pts, col, close) => { c.beginPath(); pts.forEach(([px, py], i) => (i ? c.lineTo(px * u, py * u) : c.moveTo(px * u, py * u))); if (close) c.closePath(); c.strokeStyle = col || G; c.stroke(); };
+    const poly = (pts, fill) => { c.beginPath(); pts.forEach(([px, py], i) => (i ? c.lineTo(px * u, py * u) : c.moveTo(px * u, py * u))); c.closePath(); c.fillStyle = fill; c.fill(); };
+    const star = (x, y, r, n, inner, fill) => { c.beginPath(); for (let i = 0; i < n * 2; i++) { const rr = i % 2 ? r * inner : r; const a = -Math.PI / 2 + (i * Math.PI) / n; const px = x + Math.cos(a) * rr, py = y + Math.sin(a) * rr; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.closePath(); c.fillStyle = fill; c.fill(); };
+    const sun = (x, y, r, rays) => { for (let i = 0; i < rays; i++) { const a = (i / rays) * Math.PI * 2; c.beginPath(); c.moveTo(x + Math.cos(a) * r * 1.2, y + Math.sin(a) * r * 1.2); c.lineTo(x + Math.cos(a) * r * (i % 2 ? 1.55 : 1.8), y + Math.sin(a) * r * (i % 2 ? 1.55 : 1.8)); c.strokeStyle = G2; c.stroke(); } circle(x, y, r, G2, G); };
+    const crescent = (x, y, r, fill) => { c.save(); c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.arc(x + r * 0.45, y - r * 0.15, r * 0.85, 0, Math.PI * 2, true); c.fillStyle = fill; c.fill('evenodd'); c.restore(); };
+    const heart = (x, y, s, fill) => { c.beginPath(); c.moveTo(x, y + s * 0.35); c.bezierCurveTo(x - s * 1.1, y - s * 0.35, x - s * 0.45, y - s * 1.05, x, y - s * 0.45); c.bezierCurveTo(x + s * 0.45, y - s * 1.05, x + s * 1.1, y - s * 0.35, x, y + s * 0.35); c.fillStyle = fill; c.fill(); };
+    const infinity = (x, y, s) => { c.beginPath(); for (let i = 0; i <= 60; i++) { const t = (i / 60) * Math.PI * 2; const d = 1 + Math.sin(t) ** 2; const px = x + (s * Math.cos(t)) / d, py = y + (s * Math.sin(t) * Math.cos(t)) / d; i ? c.lineTo(px, py) : c.moveTo(px, py); } c.strokeStyle = G; c.stroke(); };
+    const figure = (x, y, s, up) => { const d = up ? -1 : 1; circle(x, y - d * s * 0.9, s * 0.28, W); line([[(x) / u, (y - d * s * 0.6) / u], [x / u, (y + d * s * 0.3) / u]], W); line([[(x - s * 0.45) / u, (y - d * s * 0.35) / u], [x / u, (y - d * s * 0.45) / u], [(x + s * 0.45) / u, (y - d * s * 0.35) / u]], W); line([[(x - s * 0.3) / u, (y + d * s * 0.95) / u], [x / u, (y + d * s * 0.3) / u], [(x + s * 0.3) / u, (y + d * s * 0.95) / u]], W); };
+    const crown = (x, y, s) => poly([[x / u - s, y / u + s * 0.5], [x / u - s, y / u - s * 0.4], [x / u - s * 0.5, y / u + s * 0.05], [x / u, y / u - s * 0.6], [x / u + s * 0.5, y / u + s * 0.05], [x / u + s, y / u - s * 0.4], [x / u + s, y / u + s * 0.5]], G);
+
+    switch (idx) {
+      case 0: // 바보: 해, 절벽 끝의 여행자
+        sun(u * 0.8, -u * 0.95, u * 0.28, 12);
+        poly([[-1.3, 1.3], [-1.3, 0.55], [0.35, 0.55], [0.55, 1.3]], 'rgba(246,215,122,0.35)');
+        figure(-0.15 * u, 0.0, u * 0.5);
+        line([[0.05, -0.15], [0.7, -0.75]], G); circle(0.75 * u, -0.8 * u, u * 0.14, G2);
+        break;
+      case 1: // 마법사: 무한대, 지팡이, 탁자
+        infinity(0, -u * 1.05, u * 0.55);
+        line([[0, -0.6], [0, 0.6]], G); star(0, -u * 0.62, u * 0.2, 4, 0.4, W);
+        line([[-1.1, 0.8], [1.1, 0.8]], G);
+        circle(-u * 0.6, u * 0.55, u * 0.15, null, G); star(u * 0.6, u * 0.55, u * 0.18, 5, 0.45, G2);
+        break;
+      case 2: // 여사제: 두 기둥과 초승달
+        c.fillStyle = '#3b2a6e'; c.fillRect(-u * 1.1, -u * 0.9, u * 0.4, u * 2); c.strokeStyle = G; c.strokeRect(-u * 1.1, -u * 0.9, u * 0.4, u * 2);
+        c.fillStyle = W; c.fillRect(u * 0.7, -u * 0.9, u * 0.4, u * 2);
+        crescent(0, -u * 0.25, u * 0.55, G);
+        break;
+      case 3: // 여황제: 금성 기호와 하트
+        circle(0, -u * 0.35, u * 0.6, null, G);
+        line([[0, 0.25], [0, 1.15]], G); line([[-0.4, 0.7], [0.4, 0.7]], G);
+        heart(-u * 0.95, -u * 0.9, u * 0.28, '#ff8fb1'); heart(u * 0.95, -u * 0.9, u * 0.28, '#ff8fb1');
+        star(0, -u * 0.35, u * 0.22, 6, 0.5, G2);
+        break;
+      case 4: // 황제: 왕관과 구슬
+        crown(0, -u * 0.55, 0.75);
+        circle(0, u * 0.55, u * 0.5, G2, G); line([[0, 0.05], [0, -0.15]], G);
+        line([[-0.5, 0.55], [0.5, 0.55]], '#7a4a00');
+        break;
+      case 5: { // 교황: 엇갈린 두 열쇠
+        for (const s of [-1, 1]) {
+          c.save(); c.rotate(s * 0.6);
+          line([[0, -1.1], [0, 0.9]], G); circle(0, -u * 1.1, u * 0.25, null, G);
+          line([[0, 0.6], [0.3 * s, 0.6]], G); line([[0, 0.85], [0.3 * s, 0.85]], G);
+          c.restore();
+        }
+        star(0, u * 0.1, u * 0.2, 8, 0.45, W);
+        break;
+      }
+      case 6: // 연인: 겹친 하트와 빛
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; line([[Math.cos(a) * 1.0, Math.sin(a) * 1.0 - 0.1], [Math.cos(a) * 1.3, Math.sin(a) * 1.3 - 0.1]], G2); }
+        heart(-u * 0.3, u * 0.05, u * 0.62, '#ff7fa6'); heart(u * 0.3, u * 0.05, u * 0.62, 'rgba(255,190,210,0.85)');
+        break;
+      case 7: // 전차: 수레와 바퀴, 별 지붕
+        poly([[-0.9, -0.2], [0.9, -0.2], [0.7, 0.55], [-0.7, 0.55]], 'rgba(246,215,122,0.35)');
+        line([[-0.9, -0.2], [0.9, -0.2], [0.7, 0.55], [-0.7, 0.55]], G, true);
+        line([[-0.9, -0.2], [-0.9, -0.9], [0.9, -0.9], [0.9, -0.2]], G);
+        for (const x of [-0.6, 0, 0.6]) star(x * u, -u * 0.65, u * 0.12, 5, 0.45, W);
+        for (const x of [-0.6, 0.6]) { circle(x * u, u * 0.85, u * 0.33, '#1b0f45', G); line([[x - 0.33, 0.85], [x + 0.33, 0.85]], G); line([[x, 0.52], [x, 1.18]], G); }
+        break;
+      case 8: // 힘: 무한대 아래 하트
+        infinity(0, -u * 1.0, u * 0.5);
+        heart(0, u * 0.25, u * 0.85, '#ff9a5a');
+        heart(0, u * 0.25, u * 0.5, '#ffd0a0');
+        break;
+      case 9: // 은둔자: 등불과 지팡이
+        line([[0.55, -1.2], [0.55, 1.2]], G);
+        line([[-0.25, -0.45], [0.55, -0.6]], G);
+        poly([[-0.55, -0.35], [0.05, -0.35], [0.15, 0.45], [-0.65, 0.45]], 'rgba(255,220,120,0.25)');
+        line([[-0.55, -0.35], [0.05, -0.35], [0.15, 0.45], [-0.65, 0.45]], G, true);
+        star(-u * 0.25, u * 0.05, u * 0.25, 6, 0.45, W);
+        break;
+      case 10: // 운명의 수레바퀴
+        circle(0, 0, u * 1.0, null, G); circle(0, 0, u * 0.7, null, G); circle(0, 0, u * 0.2, G2, G);
+        for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; line([[Math.cos(a) * 0.2, Math.sin(a) * 0.2], [Math.cos(a) * 1.0, Math.sin(a) * 1.0]], G); }
+        for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2 + Math.PI / 4; star(Math.cos(a) * u * 0.85, Math.sin(a) * u * 0.85, u * 0.1, 4, 0.4, W); }
+        break;
+      case 11: // 정의: 저울
+        line([[0, -1.1], [0, 1.0]], G); line([[-0.5, 1.0], [0.5, 1.0]], G);
+        line([[-1.0, -0.7], [1.0, -0.7]], G);
+        for (const s of [-1, 1]) { line([[s * 1.0, -0.7], [s * 0.7, 0.05]], G); line([[s * 1.0, -0.7], [s * 1.3, 0.05]], G); c.beginPath(); c.arc(s * u * 1.0, u * 0.05, u * 0.32, 0, Math.PI); c.fillStyle = G2; c.fill(); }
+        star(0, -u * 1.1, u * 0.18, 5, 0.45, W);
+        break;
+      case 12: // 매달린 사람: 들보에 거꾸로, 머리 둘레 후광
+        line([[-0.9, -1.1], [0.9, -1.1]], G); line([[0, -1.1], [0, -0.75]], G);
+        circle(0, u * 0.55, u * 0.42, 'rgba(255,215,110,0.35)');
+        figure(0, -u * 0.15, u * 0.6, true);
+        break;
+      case 13: // 죽음 → 새 시작: 두 탑 사이로 떠오르는 해
+        c.save(); c.beginPath(); c.rect(-u * 1.3, -u * 1.3, u * 2.6, u * 1.55); c.clip(); sun(0, u * 0.25, u * 0.5, 14); c.restore();
+        line([[-1.3, 0.25], [1.3, 0.25]], G);
+        for (const x of [-1.0, 0.75]) { c.fillStyle = '#3b2a6e'; c.fillRect(x * u, -u * 0.35, u * 0.28, u * 0.6); c.strokeStyle = G; c.strokeRect(x * u, -u * 0.35, u * 0.28, u * 0.6); }
+        line([[-0.9, 0.55], [-0.3, 0.75], [0.3, 0.6], [0.9, 0.8]], B);
+        break;
+      case 14: // 절제: 두 잔 사이로 흐르는 물
+        for (const s of [-1, 1]) { const x = s * 0.7, y = s < 0 ? -0.45 : 0.45; poly([[x - 0.35, y - 0.3], [x + 0.35, y - 0.3], [x + 0.2, y + 0.3], [x - 0.2, y + 0.3]], G2); }
+        c.beginPath(); c.moveTo(-u * 0.45, -u * 0.6); c.quadraticCurveTo(0, -u * 0.9, u * 0.55, u * 0.15); c.strokeStyle = B; c.lineWidth = lw * 1.6; c.stroke(); c.lineWidth = lw;
+        star(0, u * 1.0, u * 0.15, 4, 0.4, W);
+        break;
+      case 15: // 악마(유혹): 두 개의 사슬 고리와 뿔
+        for (const [x, y] of [[-0.35, 0.2], [0.35, 0.2]]) { c.beginPath(); c.ellipse(x * u, y * u, u * 0.45, u * 0.3, 0, 0, Math.PI * 2); c.strokeStyle = G; c.lineWidth = lw * 1.5; c.stroke(); }
+        c.lineWidth = lw;
+        line([[-0.6, -0.5], [-0.9, -1.15], [-0.25, -0.65]], '#ff7a7a'); line([[0.6, -0.5], [0.9, -1.15], [0.25, -0.65]], '#ff7a7a');
+        break;
+      case 16: // 탑: 번개 맞는 탑
+        poly([[-0.45, 1.2], [-0.35, -0.5], [0.35, -0.5], [0.45, 1.2]], '#3b2a6e');
+        line([[-0.45, 1.2], [-0.35, -0.5], [0.35, -0.5], [0.45, 1.2]], G);
+        crown(0, -u * 0.72, 0.4);
+        poly([[0.9, -1.25], [0.25, -0.45], [0.55, -0.45], [0.05, 0.25], [0.95, -0.75], [0.6, -0.75]], W);
+        for (const [x, y] of [[-0.1, 0.1], [0.1, 0.6]]) { c.fillStyle = G; c.fillRect(x * u, y * u, u * 0.15, u * 0.2); }
+        break;
+      case 17: // 별: 큰 별과 작은 별 일곱, 물결
+        star(0, -u * 0.35, u * 0.7, 8, 0.35, G);
+        for (let i = 0; i < 7; i++) { const a = -Math.PI + (i / 6) * Math.PI; star(Math.cos(a) * u * 1.15, -u * 0.35 + Math.sin(a) * u * 0.8, u * 0.13, 8, 0.4, W); }
+        line([[-1.1, 0.75], [-0.6, 0.6], [-0.1, 0.75], [0.4, 0.6], [0.9, 0.75]], B);
+        line([[-0.9, 1.0], [-0.4, 0.85], [0.1, 1.0], [0.6, 0.85], [1.1, 1.0]], B);
+        break;
+      case 18: // 달: 초승달과 물방울, 두 탑
+        crescent(0, -u * 0.55, u * 0.6, G);
+        for (const [x, y] of [[-0.5, 0.25], [0, 0.4], [0.5, 0.25]]) { c.beginPath(); c.arc(x * u, y * u, u * 0.07, 0, Math.PI * 2); c.fillStyle = B; c.fill(); }
+        for (const x of [-1.05, 0.8]) { c.fillStyle = '#3b2a6e'; c.fillRect(x * u, u * 0.5, u * 0.25, u * 0.7); c.strokeStyle = G; c.strokeRect(x * u, u * 0.5, u * 0.25, u * 0.7); }
+        line([[-0.4, 1.2], [0, 0.65], [0.4, 1.2]], G);
+        break;
+      case 19: // 태양
+        sun(0, -u * 0.1, u * 0.6, 16);
+        circle(-u * 0.2, -u * 0.2, u * 0.06, '#7a4a00'); circle(u * 0.2, -u * 0.2, u * 0.06, '#7a4a00');
+        c.beginPath(); c.arc(0, -u * 0.05, u * 0.25, 0.2, Math.PI - 0.2); c.strokeStyle = '#7a4a00'; c.stroke();
+        break;
+      case 20: // 심판: 빛을 내는 나팔
+        for (let i = 0; i < 7; i++) { const a = -Math.PI / 2 + (i - 3) * 0.25; line([[0.3 + Math.cos(a) * 0.6, -0.3 + Math.sin(a) * 0.6], [0.3 + Math.cos(a) * 1.05, -0.3 + Math.sin(a) * 1.05]], G2); }
+        poly([[-0.9, 0.55], [0.15, -0.35], [0.55, 0.05], [-0.75, 0.75]], G);
+        c.beginPath(); c.ellipse(u * 0.35, -u * 0.15, u * 0.3, u * 0.12, -0.75, 0, Math.PI * 2); c.fillStyle = G2; c.fill();
+        line([[-0.3, 0.25], [-0.3, 1.0]], W); line([[-0.55, 0.5], [-0.05, 0.5]], W);
+        break;
+      case 21: // 세계: 월계관과 별
+        for (let i = 0; i < 18; i++) {
+          const a = (i / 18) * Math.PI * 2;
+          c.save(); c.translate(Math.cos(a) * u * 0.62, Math.sin(a) * u * 0.95); c.rotate(a + Math.PI / 2);
+          c.beginPath(); c.ellipse(0, 0, u * 0.08, u * 0.2, 0.5, 0, Math.PI * 2); c.fillStyle = i % 2 ? G : '#9be3a0'; c.fill(); c.restore();
+        }
+        star(0, 0, u * 0.38, 5, 0.45, W);
+        for (const [x, y] of [[-1.05, -1.05], [1.05, -1.05], [-1.05, 1.05], [1.05, 1.05]]) star(x * u, y * u, u * 0.12, 4, 0.4, G2);
+        break;
+      default: { // 마이너 56장: 무늬 × 숫자, 인물 카드는 무늬 + 인물 표시
+        const m = idx - 22, suit = Math.floor(m / 14), rank = m % 14;
+        const sym = (x, y, s) => {
+          c.save(); c.translate(x, y); c.lineWidth = Math.max(1, s * 0.1);
+          if (suit === 0) { // 완드: 잎이 돋은 막대
+            c.lineWidth = Math.max(1.2, s * 0.16); c.strokeStyle = '#c98b4a';
+            c.beginPath(); c.moveTo(0, s); c.lineTo(0, -s); c.stroke();
+            for (const d of [-1, 1]) { c.beginPath(); c.ellipse(d * s * 0.2, -s * 0.55 + d * s * 0.15, s * 0.1, s * 0.22, d * 0.8, 0, Math.PI * 2); c.fillStyle = '#9be3a0'; c.fill(); }
+            circle(0, -s, s * 0.12, G2);
+          } else if (suit === 1) { // 컵: 잔
+            c.beginPath(); c.moveTo(-s * 0.6, -s * 0.7); c.lineTo(s * 0.6, -s * 0.7);
+            c.quadraticCurveTo(s * 0.6, s * 0.1, 0, s * 0.15); c.quadraticCurveTo(-s * 0.6, s * 0.1, -s * 0.6, -s * 0.7);
+            c.fillStyle = B; c.fill(); c.strokeStyle = G; c.stroke();
+            c.beginPath(); c.moveTo(0, s * 0.15); c.lineTo(0, s * 0.75); c.stroke();
+            c.beginPath(); c.ellipse(0, s * 0.8, s * 0.38, s * 0.12, 0, 0, Math.PI * 2); c.fillStyle = G; c.fill();
+          } else if (suit === 2) { // 소드: 칼
+            c.beginPath(); c.moveTo(0, -s); c.lineTo(s * 0.13, -s * 0.8); c.lineTo(s * 0.13, s * 0.35); c.lineTo(-s * 0.13, s * 0.35); c.lineTo(-s * 0.13, -s * 0.8); c.closePath();
+            c.fillStyle = '#dfe8f5'; c.fill();
+            c.strokeStyle = G; c.lineWidth = Math.max(1.2, s * 0.14);
+            c.beginPath(); c.moveTo(-s * 0.4, s * 0.38); c.lineTo(s * 0.4, s * 0.38); c.stroke();
+            c.strokeStyle = '#c98b4a'; c.beginPath(); c.moveTo(0, s * 0.42); c.lineTo(0, s * 0.85); c.stroke();
+            circle(0, s * 0.92, s * 0.1, G);
+          } else { // 펜타클: 별을 새긴 금화
+            circle(0, 0, s * 0.62, G2, G);
+            star(0, 0, s * 0.48, 5, 0.38, '#7a4a00');
+          }
+          c.restore();
+        };
+        if (rank === 0) { // 에이스: 빛나는 하나
+          for (let i = 0; i < 16; i++) { const a = (i / 16) * Math.PI * 2; line([[Math.cos(a) * 0.95, Math.sin(a) * 0.95], [Math.cos(a) * (i % 2 ? 1.15 : 1.3), Math.sin(a) * (i % 2 ? 1.15 : 1.3)]], G2); }
+          sym(0, 0, u * 0.85);
+        } else if (rank <= 9) { // 2~10: 개수만큼 줄지어
+          const rows = [[1, 1], [1, 1, 1], [2, 2], [2, 1, 2], [2, 2, 2], [2, 3, 2], [3, 2, 3], [3, 3, 3], [3, 4, 3]][rank - 1];
+          const cw = (2.6 * u) / Math.max(...rows), rh = (2.6 * u) / rows.length;
+          const sz = Math.min(cw * 0.42, rh * 0.42);
+          rows.forEach((k, r) => {
+            for (let j = 0; j < k; j++) sym((j - (k - 1) / 2) * cw, (r - (rows.length - 1) / 2) * rh, sz);
+          });
+        } else { // 인물 카드: 위에 인물 표시, 아래에 무늬
+          sym(0, u * 0.4, u * 0.72);
+          const by = -u * 0.85;
+          if (rank === 10) figure(0, by + u * 0.25, u * 0.42);
+          else if (rank === 11) { // 기사: 방패
+            c.beginPath(); c.moveTo(-u * 0.4, by - u * 0.35); c.lineTo(u * 0.4, by - u * 0.35); c.lineTo(u * 0.4, by + u * 0.05);
+            c.quadraticCurveTo(u * 0.35, by + u * 0.35, 0, by + u * 0.5); c.quadraticCurveTo(-u * 0.35, by + u * 0.35, -u * 0.4, by + u * 0.05); c.closePath();
+            c.fillStyle = 'rgba(246,215,122,0.35)'; c.fill(); c.strokeStyle = G; c.stroke();
+            line([[0, by / u - 0.25], [0, by / u + 0.38]], G); line([[-0.28, by / u - 0.02], [0.28, by / u - 0.02]], G);
+          } else if (rank === 12) { // 여왕: 둥근 왕관
+            c.beginPath(); c.moveTo(-u * 0.5, by + u * 0.25); c.lineTo(-u * 0.5, by - u * 0.05);
+            for (let i = 0; i < 4; i++) { const x0 = -0.5 + i * 0.25; c.quadraticCurveTo((x0 + 0.125) * u, by - u * 0.45, (x0 + 0.25) * u, by - u * 0.05); }
+            c.lineTo(u * 0.5, by + u * 0.25); c.closePath(); c.fillStyle = G; c.fill();
+            for (const x of [-0.25, 0, 0.25]) circle(x * u, by + u * 0.08, u * 0.06, '#ff8fb1');
+          } else crown(0, by, 0.55); // 왕: 뾰족한 왕관
+        }
+        break;
+      }
+    }
+  }
+
+  fortuneEl.addEventListener('pointerdown', e => e.stopPropagation());
+  // 끝난 뒤 버튼: 다시 시작하기 / 처음 화면
+  function onEndButton(e) {
+    const b = e.target.closest('[data-end]');
+    e.stopPropagation();
+    if (!b) return;
+    if (b.dataset.end === 'next') nextCard();
+    else if (b.dataset.end === 'summary') { if (tarot && tarot.drawn) { removeBroken(); showSummary(); } }
+    else if (b.dataset.end === 'review') { if (tarot && tarot.drawn) showCard(Number(b.dataset.at), true); }
+    else if (b.dataset.end === 'final') { if (finalPending) { finalists = finalPending.slice(); startDrop(); } }
+    else if (b.dataset.end === 'again') { finalists = null; startDrop(); }   // 다시 시작하기: 처음 고른 동물 전체로
+    else openTitle();
+  }
+  resultEl.addEventListener('pointerdown', e => { if (e.target.closest('[data-end]')) e.stopPropagation(); });
+  resultEl.addEventListener('click', onEndButton);
+  fortuneEl.addEventListener('click', onEndButton);
+  const endBar = document.getElementById('endBar');
+  endBar.addEventListener('pointerdown', e => e.stopPropagation());
+  endBar.addEventListener('click', onEndButton);
+
+  // 결과 효과음
+  function jingle(tone) {
+    const seqs = {
+      win: [523, 659, 784, 1047], high: [523, 659, 784, 1047], low: [784, 659, 523, 784],
+      lose: [523, 466, 415, 349], draw: [659, 659],
+      p1: [523, 659, 784, 1047], p2: [587, 740, 880, 1175], p3: [659, 831, 988, 1319],
+    };
+    (seqs[tone] || seqs.draw).forEach((f, i) => setTimeout(() => beep(f, i === 3 ? 0.35 : 0.13, 0.17), i * 120));
+  }
+
+  function drawFloorCount() {
+    if (mode === 2) return;   // 동전 대결은 결과 글씨로 동물별 개수를 보여 줌
+    if (mode === 3 || isNewMode()) return;   // 운세 모드는 아래 풀이 카드로 보여 줌
+    const size = Math.min(W * 0.6, H * 0.4);
+    const cx = W / 2, cy = H / 2;
+    ctx.save();
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${size}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+    ctx.fillStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillText(String(finalCount), cx + size * 0.015, cy + size * 0.02);
+    ctx.fillStyle = 'rgba(210,255,230,0.28)';
+    ctx.fillText(String(finalCount), cx, cy);
+    ctx.font = `700 ${size * 0.22}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+    ctx.fillText(mode === 1 ? tr(`개 · 평균 ${settings.coins / 2}`, `coins · avg ${settings.coins / 2}`) : tr('개', 'coins'), cx, cy + size * 0.62);
+    ctx.restore();
+  }
+
+
+  function renderDev() {
+    ctx.save();
+    ctx.font = `bold ${Math.max(10, R * 0.5)}px system-ui, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    coins.forEach((c, i) => {
+      ctx.fillStyle = 'rgba(0,0,0,0.8)';
+      ctx.fillText(String(i), c.x - viewX, c.y - viewY);
+    });
+
+    // 상자 전체 미니맵 (오른쪽 아래)
+    const mapW = Math.min(W * 0.4, 260);
+    const scale = mapW / BW;
+    const mapH = BH * scale;
+    const mx = W - mapW - 10, my = H - mapH - 54;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(mx, my, mapW, mapH);
+    ctx.strokeStyle = '#ff5a5a';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(mx, my, mapW, mapH);
+    ctx.strokeStyle = '#7fd7ff';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(mx + viewX * scale, my + viewY * scale, W * scale, H * scale);
+    ctx.fillStyle = '#ffd34d';
+    for (const c of coins) {
+      ctx.beginPath();
+      ctx.arc(mx + c.x * scale, my + c.y * scale, Math.max(1.5, R * scale), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  // ───────────────────────── 터치 / 마우스 ─────────────────────────
+  let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
+  let downTime = 0, downX = 0, downY = 0, moved = false;
+  let phoneDrag = null;   // PC: 휴대폰 모형을 잡고 흔들기
+  let coinDrag = null;    // 끝난 뒤 동전 치우기
+
+  function toGame(e) {
+    const { ox, oy } = phoneOffset();
+    return { x: e.clientX - screenRect.x - ox + viewX, y: e.clientY - screenRect.y - oy + viewY };
+  }
+
+  function pointInPhone(e) {
+    const { ox, oy } = phoneOffset();
+    const x = e.clientX - ox, y = e.clientY - oy;
+    return x >= bodyRect.x && x <= bodyRect.x + bodyRect.w && y >= bodyRect.y && y <= bodyRect.y + bodyRect.h;
+  }
+
+  let tapCoin = null;   // 타로: 누르기 시작한 동전
+  canvas.addEventListener('pointerdown', e => {
+    e.preventDefault();
+    initAudio();
+    downTime = performance.now(); downX = e.clientX; downY = e.clientY; moved = false;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+
+    if (state === 'shaking') {
+      if (frameMode && input.name === 'space') {
+        if (pointInPhone(e)) {
+          phoneDrag = { x: e.clientX, y: e.clientY };
+          input.drag = { x: 0, y: 0 };
+        }
+      } else {
+        pointerHeld = true;
+      }
+    } else if (state === 'play') {
+      playDown(e);
+    } else if (tarotPicking()) {
+      // 타로: 짧게 누르면 고르기(손을 뗄 때), 끌면 지금처럼 동전 밀기 (가운데 동전은 끌 수 없음)
+      tapCoin = tarotCoinAt(toGame(e));
+      if (tapCoin && tapCoin !== keyCoin && !(reveal && reveal.opened)) {
+        const p = toGame(e);
+        coinDrag = { coin: tapCoin, dx: tapCoin.x - p.x, dy: tapCoin.y - p.y, samples: [{ t: downTime, x: tapCoin.x, y: tapCoin.y }] };
+      }
+    } else if ((state === 'stopped' && !settle && !reveal) || state === 'ready') {
+      const p = toGame(e);
+      for (let i = coins.length - 1; i >= 0; i--) {
+        const c = coins[i];
+        if (Math.hypot(c.x - p.x, c.y - p.y) <= R * 1.15) {
+          coins.splice(i, 1); coins.push(c);   // 맨 위로
+          c.fly = false; c.vx = 0; c.vy = 0;
+          coinDrag = { coin: c, dx: c.x - p.x, dy: c.y - p.y, samples: [{ t: downTime, x: c.x, y: c.y }] };
+          break;
+        }
+      }
+    }
+  });
+
+  canvas.addEventListener('pointermove', e => {
+    if (Math.hypot(e.clientX - downX, e.clientY - downY) > 12) moved = true;
+    if (phoneDrag) {
+      const k = phonePxPerM * PHONE_VISUAL;
+      const lim = 0.09;
+      input.drag = {
+        x: Math.max(-lim, Math.min(lim, (e.clientX - phoneDrag.x) / k)),
+        y: Math.max(-lim, Math.min(lim, (e.clientY - phoneDrag.y) / k)),
+      };
+    }
+    if (state === 'play') playMove(e);
+    if (coinDrag) {
+      const p = toGame(e);
+      const c = coinDrag.coin;
+      // 끌어도 화면 밖으로는 못 나간다
+      c.x = Math.min(Math.max(p.x + coinDrag.dx, viewX + R), viewX + W - R);
+      c.y = Math.min(Math.max(p.y + coinDrag.dy, viewY + R), viewY + H - R);
+      const now = performance.now();
+      coinDrag.samples.push({ t: now, x: c.x, y: c.y });
+      while (coinDrag.samples.length > 2 && now - coinDrag.samples[0].t > 100) coinDrag.samples.shift();
+    }
+  });
+
+  const endPointer = e => {
+    const wasHeld = pointerHeld;
+    pointerHeld = false;
+    if (phoneDrag) { phoneDrag = null; if (input.name === 'space') input.drag = null; }
+    const tapped = coinDrag && coinDrag.tapped;
+    if (coinDrag) {
+      const c = coinDrag.coin;
+      const s = coinDrag.samples;
+      const a = s[0], b = s[s.length - 1];
+      const dt = (b.t - a.t) / 1000;
+      if (dt > 0.01) {
+        const vx = (b.x - a.x) / dt, vy = (b.y - a.y) / dt;
+        if (Math.hypot(vx, vy) > minDim * 0.8) { c.vx = vx; c.vy = vy; c.fly = true; }
+      }
+      coinDrag = null;
+    }
+    if (e.type !== 'pointerup') { if (flick) flick.aim = null; return; }
+    const now = performance.now();
+    const isTap = now - downTime < 350 && !moved;
+    if (state === 'play') { lastTapTime = 0; playUp(e, isTap, tapped); return; }
+    if (tarotPicking()) {   // 타로 고르는 중에는 두 번 눌러 새로 떨어뜨리기를 쓰지 않는다
+      const c = tapCoin; tapCoin = null; lastTapTime = 0;
+      if (isTap && c) selectTarotCoin(c);
+      return;
+    }
+    if (!isTap || (wasHeld && state === 'shaking')) { lastTapTime = 0; return; }
+    if (state === 'ready') { lastTapTime = 0; if (canStartRound()) startRound(); return; }   // 시작은 한 번 클릭/터치
+    if (now - lastTapTime < DOUBLE_TAP_MS && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 60) {
+      lastTapTime = 0;
+      if (state === 'ready' || state === 'stopped') startRound();
+    } else {
+      lastTapTime = now; lastTapX = e.clientX; lastTapY = e.clientY;
+    }
+  };
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+
+  // iOS 센서 권한은 click/touchend 안에서 요청해야 한다
+  const askMotion = () => { if (input.name === 'motion') input.requestPermission(); initAudio(); };
+  window.addEventListener('touchend', askMotion, { passive: true });
+  window.addEventListener('click', askMotion);
+
+  // 확대/메뉴/스크롤 막기
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  document.addEventListener('gesturestart', e => e.preventDefault());
+  document.addEventListener('dblclick', e => e.preventDefault());
+  document.addEventListener('touchmove', e => { if (!e.target.closest || !e.target.closest('#helpList, .scroll, input[type=range]')) e.preventDefault(); }, { passive: false });
+
+  window.addEventListener('keydown', e => {
+    initAudio();
+    if (e.repeat) return;
+    if (e.code === 'KeyD') { devMode = !devMode; hudCache = ''; updateHud(); }
+    else if (e.code === 'KeyF') toggleFullscreen();
+    else if (e.code === 'Enter' && ((state === 'ready' && canStartRound()) || state === 'stopped')) startRound();
+    else if (e.code === 'Enter' && state === 'title' && !panels.title.hidden) enterGame();
+    else if (e.code === 'Escape') { if (state === 'title') showPanel('title'); else if (state === 'ready' || state === 'stopped' || state === 'play') openTitle(); }
+  });
+
+  // ───────────────────────── 전체 화면 / 화면 꺼짐 방지 ─────────────────────────
+  function requestFullscreenIfMobile() {
+    if (input.name !== 'motion') return;
+    const el = document.documentElement;
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    const fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (fn) { try { const p = fn.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 지원 안 함 */ } }
+  }
+
+  function toggleFullscreen() {
+    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+    const el = document.documentElement;
+    if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  }
+
+  let wakeLock = null;
+  async function requestWakeLock() {
+    try {
+      if ('wakeLock' in navigator && !wakeLock) {
+        wakeLock = await navigator.wakeLock.request('screen');
+        wakeLock.addEventListener('release', () => { wakeLock = null; });
+      }
+    } catch (e) { wakeLock = null; }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state !== 'ready') requestWakeLock();
+  });
+
+  // ───────────────────────── 크기 변화 감지 ─────────────────────────
+  let resizeQueued = false;
+  const queueResize = () => {
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => { resizeQueued = false; resize(); });
+  };
+  window.addEventListener('resize', queueResize);
+  window.addEventListener('orientationchange', () => setTimeout(queueResize, 150));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', queueResize);
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', queueResize);
+
+  // ───────────────────────── 메인 루프 ─────────────────────────
+  let lastFrame = performance.now();
+  let accumulator = 0;
+  let frameCount = 0;
+
+  function frame(now) {
+    let dt = (now - lastFrame) / 1000;
+    lastFrame = now;
+    if (dt > 0.1) dt = 0.1;     // 탭 전환 등으로 멈췄다 돌아온 경우
+
+    update(now / 1000, dt);
+    updateSparks(dt);
+
+    if (state === 'countdown' || state === 'shaking') {
+      accumulator += dt;
+      while (accumulator >= DT) {
+        physicsStep(lastAccel.x, lastAccel.y);
+        accumulator -= DT;
+      }
+    } else {
+      accumulator = 0;
+    }
+
+    if (devMode && (frameCount++ % 6 === 0)) { hudCache = ''; updateHud(); }
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // ───────────────────────── 초기 화면 / 설정 / 도움말 ─────────────────────────
+  function showPanel(name) {
+    for (const k in panels) panels[k].hidden = k !== name;
+    if (name === 'settings') refreshSettings();
+  }
+
+  function openTitle() {
+    finalists = null;
+    stopMusic();
+    clearResult();
+    state = 'title';
+    coinDrag = null; settle = null; drop = null;
+    coins = [];   // 초기 화면은 빈 바닥
+    menu.hidden = false;
+    showPanel('title');
+    updateHud();
+  }
+
+  // 동전 대결: 쓸 동전 고르기 (고른 개수 = 사람 수)
+  function refreshZodiac(rebuild) {
+    const set = battleSet(), items = set.items();
+    // 종류 탭: 코인이 하나라도 있는 종류만
+    const tabs = document.getElementById('setTabs');
+    tabs.innerHTML = BATTLE_SETS.filter(b => b.items().length).map(b =>
+      `<button type="button" class="set-tab${b.key === set.key ? ' on' : ''}" data-act="battleSet" data-set="${b.key}">${nm(b)}</button>`).join('');
+    const grid = document.getElementById('zodiacGrid');
+    if (rebuild || grid.dataset.set !== set.key) {
+      grid.dataset.set = set.key;
+      grid.innerHTML = items.map(id => {
+        const zc = typeof id === 'string' ? packOf(id).color : ZODIAC[id].color;
+        const icon = typeof id === 'string' ? liveFaceIcon(id.slice(5), playerName(id)) : playerIcon(id);
+        return `<button type="button" class="zod" data-act="zod" data-zod="${id}" style="--zc:${zc}"><i>${icon}</i><span>${playerName(id)}</span></button>`;
+      }).join('');
+    }
+    startFaceIcons();
+    const sel = settings.zodiac, n = sel.length;
+    grid.querySelectorAll('.zod').forEach(b => b.classList.toggle('on', sel.map(String).includes(b.dataset.zod)));
+    const go = document.getElementById('zodiacGo');
+    const [lo, hi] = pickRange();
+    go.disabled = n < lo;
+    document.getElementById('zodiacCount').textContent = n < lo ? (lo === 1 ? tr('1개 이상 골라 주세요', 'Pick 1 or more') : tr('2개 이상 골라 주세요', 'Pick 2 or more'))
+      : n === 1 ? tr('혼자 하기 · 점수 도전', 'Solo · score challenge') : tr(`${n}인용`, `${n} players`);
+    document.querySelector('#zodiacPanel .zod-tip').textContent = mode === 5
+      ? tr(`사람마다 코인을 하나씩 골라요. 1~${hi}명까지 할 수 있어요.`, `Each player picks one coin. 1 to ${hi} players.`)
+      : tr('사람 수만큼 코인을 골라요. 5개를 고르면 5인용이에요.', 'Pick one coin per player. Pick 5 for a 5-player game.');
+  }
+
+  // 코인 고르는 화면: 몇 개까지 고를 수 있는지 [최소, 최대]
+  const pickRange = () => (mode === 5 ? [1, 4] : [2, 12]);
+  // 짝 맞추기 설정 화면
+  function refreshMemo() {
+    document.querySelectorAll('#memoPanel [data-act="memPairs"]').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === settings.memPairs));
+    document.querySelectorAll('#memoPanel [data-act="memPlayers"]').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === settings.memPlayers));
+  }
+  function enterGame() {
+    initAudio();
+    if (input.name === 'motion') input.requestPermission();
+    menu.hidden = true;
+    requestFullscreenIfMobile();
+    startDrop();
+  }
+
+  // 물리 옵션 조절 막대 만들기
+  const coinsInput = document.getElementById('coinsInput');
+  const coinsVal = document.getElementById('coinsVal');
+  coinsInput.addEventListener('input', () => {
+    settings.coins = Number(coinsInput.value);
+    coinsVal.textContent = settings.coins + tr('개', '');
+  });
+  coinsInput.addEventListener('change', saveSettings);
+
+  function buildPhysControls() {
+    const box = document.getElementById('physRows');
+    box.innerHTML = PHYS_DEFS.map(d => `
+      <div class="row slider" data-key="${d.key}">
+        <div class="sl-head"><span>${tr(d.label, d.en)}</span><b class="sl-val"></b></div>
+        <input type="range" min="${d.min}" max="${d.max}" step="${d.step}" aria-label="${tr(d.label, d.en)}">
+        <small>${tr(d.tip, d.tipEn)} · ${tr('기본값', 'default')} ${d.fmt(d.def)}</small>
+      </div>`).join('');
+    box.querySelectorAll('.slider').forEach(row => {
+      const d = PHYS_DEFS.find(x => x.key === row.dataset.key);
+      const inp = row.querySelector('input');
+      inp.addEventListener('input', () => {
+        P[d.key] = Number(inp.value);
+        row.querySelector('.sl-val').textContent = d.fmt(P[d.key]);
+        applyPhysChange(d.key);
+      });
+      inp.addEventListener('change', saveSettings);
+    });
+  }
+
+  function applyPhysChange(key) {
+    if (key === 'coinSize') updateCoinRadius(true);
+  }
+
+  // 배경화면 고르기: 작은 미리보기
+  const bgThumbs = {};
+  function refreshBgShop() {
+    const grid = document.getElementById('bgGrid');
+    grid.innerHTML = BACKGROUNDS.map(b => {
+      if (!bgThumbs[b.key]) bgThumbs[b.key] = makeBackground(b.key, 90, 150, 2).toDataURL();
+      return `<button type="button" class="pick${b.key === settings.bg ? ' on' : ''}" data-act="pickBg" data-bg="${b.key}"><img src="${bgThumbs[b.key]}" alt=""><span>${nm(b)}</span></button>`;
+    }).join('');
+  }
+  // 내 코인: 모은 코인은 고를 수 있고, 아직 못 모은 코인은 그림자와 남은 판 수
+  const coinThumbs = {};
+  function coinThumb(key) {
+    // 얼굴 코인은 그림 파일을 그대로 보여 준다 (file://에서는 그림을 캔버스로 옮겨 저장할 수 없어서)
+    if (packOf(key)) return `faces/${key.slice(5)}/idle.png`;
+    if (!coinThumbs[key]) {
+      const sp = makeCoinSprite(40, 2, key), cv = document.createElement('canvas');
+      cv.width = cv.height = sp.canvas.width;
+      const g = cv.getContext('2d'); g.drawImage(sp.canvas, 0, 0); g.drawImage(sp.sym, 0, 0); g.drawImage(sp.gloss, 0, 0);
+      coinThumbs[key] = cv.toDataURL();
+    }
+    return coinThumbs[key];
+  }
+  // 모은 얼굴 코인 (동전 대결 전용이라 여기서는 구경만)
+  function faceCollection() {
+    const ids = Object.keys(facePacks);
+    if (!ids.length) return '';
+    return `<h3 class="pick-head">${tr('얼굴 코인 · 동전 대결 전용', 'Face coins · Coin Battle only')}</h3>` + ids.map(id =>
+      `<div class="pick coin view">${liveFaceIcon(id, nm(facePacks[id]))}<span>${nm(facePacks[id])}</span></div>`).join('');
+  }
+  function refreshCoinShop() {
+    const n = settings.rounds || 0;
+    const next = COIN_SKINS.find(c => c.unlock > n);
+    document.getElementById('coinTip').innerHTML = tr('고른 코인은 로우-하이와 잔돈 맞추기에서 써요', 'Your coin is used in Low-High and Make Change') +
+      (next ? tr(`<br>${next.unlock - n}판 더 하면 새 코인이 열려요`, `<br>Play ${next.unlock - n} more rounds to unlock a new coin`) : '');
+    requestAnimationFrame(startFaceIcons);
+    document.getElementById('coinGrid').innerHTML = COIN_SKINS.map(c => {
+      const open = n >= c.unlock;
+      return `<button type="button" class="pick coin${c.key === skinKey() ? ' on' : ''}${open ? '' : ' locked'}" data-act="pickCoin" data-coin="${c.key}"${open ? '' : ' disabled'}>` +
+        `<img src="${coinThumb(c.key)}" alt=""><span>${open ? nm(c) : `🔒 ${c.unlock}${tr('판', ' rounds')}`}</span></button>`;
+    }).join('') + faceCollection();
+  }
+
+  function refreshSettings() {
+    document.getElementById('bgNow').textContent = nm(bgOf(settings.bg));
+    document.getElementById('coinNow').textContent = nm(COIN_SKINS.find(c => c.key === skinKey()));
+    document.querySelectorAll('#physRows .slider').forEach(row => {
+      const d = PHYS_DEFS.find(x => x.key === row.dataset.key);
+      row.querySelector('input').value = P[d.key];
+      row.querySelector('.sl-val').textContent = d.fmt(P[d.key]);
+    });
+    menu.querySelector('[data-set="sound"]').classList.toggle('on', settings.sound);
+    menu.querySelector('[data-set="sound"]').textContent = settings.sound ? tr('켜짐', 'On') : tr('꺼짐', 'Off');
+    for (const k of ['music', 'sparks']) {
+      const el = menu.querySelector(`[data-set="${k}"]`);
+      el.classList.toggle('on', settings[k]);
+      el.textContent = settings[k] ? tr('켜짐', 'On') : tr('꺼짐', 'Off');
+    }
+    const vib = menu.querySelector('[data-set="vibrate"]');
+    vib.classList.toggle('on', settings.vibrate);
+    vib.textContent = navigator.vibrate ? (settings.vibrate ? tr('켜짐', 'On') : tr('꺼짐', 'Off')) : tr('지원 안 함', 'N/A');
+    vib.disabled = !navigator.vibrate;
+    coinsInput.value = settings.coins;
+    coinsVal.textContent = settings.coins + tr('개', '');
+    const flipRow = document.getElementById('flipRow');
+    flipRow.hidden = input.name !== 'motion';
+    if (input.name === 'motion') {
+      const f = menu.querySelector('[data-set="flip"]');
+      f.textContent = tr(FLIP_MODES[input.flipMode], FLIP_MODES_EN[input.flipMode]);
+      f.classList.toggle('on', input.flipMode !== 0);
+    }
+  }
+
+  function fillHelp() {
+    const pc = input.name === 'space';
+    const items = settings.lang === 'ko' ? [
+      '화면 밖에는 보이지 않는 큰 상자가 있어요. 화면은 그 상자의 한가운데만 보여 줘요.',
+      '게임을 시작하면 동전이 화면 위로 쏟아져요. 시작 전에 동전을 끌어서 옮길 수도 있어요.',
+      (pc ? '휴대폰 화면을 클릭하면' : '화면을 터치하면') + ' 대기 시간(기본 2초) 뒤부터 흔들 수 있어요.',
+      pc ? '스페이스바를 누르고 있거나, 휴대폰을 마우스로 잡고 흔드세요.' : '휴대폰을 뒤집어 들고 마음껏 흔드세요. 동전이 부딪치며 화면 밖으로 나갔다 들어와요.',
+      '흔드는 동안 배경 음악이 나와요. 설정에서 끌 수 있어요.',
+      '타로 운세: 동전 78개에 타로 카드 78장이 하나씩 숨어 있어요. 흔들기가 끝나면 화면 안 동전을 눌러 고르세요. 고른 동전이 가운데로 와서 깜빡이고, 한 번 더 누르면 깨지면서 카드가 나와요. 다른 동전을 누르면 바꿀 수 있어요. 3장 보기는 과거, 현재, 미래 차례로 골라요. 거꾸로 멈춘 동전은 역방향이고, 남은 동전 수는 행운 지수예요.',
+      '로우-하이 (2인용): 한 사람은 HIGH, 한 사람은 LOW를 골라요. 화면에 남은 동전이 전체의 절반보다 많으면 HIGH WIN, 적으면 LOW WIN이에요.',
+      '잔돈 맞추기 (3인용): 세 사람이 1, 2, 3번을 나눠 가져요. 남은 동전 수를 3으로 나눈 나머지가 1이면 1번, 2면 2번, 나누어떨어지면 3번이 이겨요.',
+      '동전 대결 (최대 12인용): 12지신이나 얼굴 코인 중 사람 수만큼 골라요(5개 고르면 5인용). 모두 같은 개수씩 섞여 있고, 화면에 가장 많이 남은 코인이 이겨요. 가장 많이 남은 코인이 둘 이상이면 공동 우승이고, 결승전을 할 수 있어요.',
+      '짝 맞추기 (1~4인용): 처음 3초 동안 동전 앞면을 기억하세요. 동전이 모두 뒤집히면 ' + (pc ? '클릭하고' : '터치하고') + ' 흔들어 자리를 섞어요. 멈춘 뒤 두 개씩 눌러 뒤집고, 같은 짝이면 사라져요. 혼자 하면 뒤집은 횟수와 시간이 기록되고, 여럿이 할 때는 맞히면 한 번 더 하며 가장 많이 맞힌 사람이 이겨요.',
+      '동전 튕기기 (1~4인용): 사람마다 코인을 하나씩 골라요. 아래 동전을 뒤로 끌었다 놓으면 날아가요. 과녁 가운데 50점, 그다음 30점, 바깥 10점이고, 점선을 넘지 못한 동전은 빠져요. 한 사람당 5번 던지고, 남의 동전을 쳐낼 수도 있어요.',
+      '숨은 코인 찾기: 찾을 코인을 확인하고 ' + (pc ? '클릭한 뒤' : '터치한 뒤') + ' 흔들면 그 코인이 다른 동전 밑으로 숨어요. 동전을 밀어 치우며 찾아서 누르세요. 제한 시간은 60초예요.',
+      '대기 시간(기본 2초) 동안 흔들지 않으면 동전이 멈춰요.' + (pc ? '' : ' 멈출 때 진동이 울려요.'),
+      '화면에 절반 이상 들어온 동전은 화면 안으로 들어오고, 절반보다 적게 걸친 동전은 밖으로 사라져요.',
+      (pc ? '' : '휴대폰을 뒤집어 ') + '화면 안의 동전을 세어 보세요.',
+      '동전을 옆으로 밀면 바닥에 적힌 정답 개수를 확인할 수 있어요.',
+      (pc ? '더블클릭' : '두 번 터치') + '하면 동전을 새로 떨어뜨려요. 오른쪽 위 메뉴 버튼으로 이 화면에 돌아올 수 있어요.',
+    ] : [
+      'Beyond the screen there is a big invisible box. The screen shows only the middle of it.',
+      'When the game starts, coins pour onto the screen. You can drag coins around before you start.',
+      (pc ? 'Click the phone screen' : 'Tap the screen') + ' and you can shake after the wait time (2 seconds by default).',
+      pc ? 'Hold the space bar, or grab the phone with the mouse and shake it.' : 'Turn your phone over and shake it as hard as you like. Coins collide and slide off and back onto the screen.',
+      'Music plays while you shake. You can turn it off in Settings.',
+      'Tarot Fortune: each of the 78 coins hides one of the 78 tarot cards. When the shaking stops, tap a coin on screen. It moves to the center and blinks; tap it again to break it open and see your card, or tap another coin to switch. With three cards you pick your past, present and future in turn. A coin that stops upside down is reversed, and the number of coins left is your luck.',
+      'Low-High (2 players): one player takes HIGH, the other LOW. If more than half of all coins stay on screen, HIGH wins; fewer, LOW wins.',
+      'Make Change (3 players): players take numbers 1, 2 and 3. Divide the coins left by 3: remainder 1 means player 1 wins, 2 means player 2, and no remainder means player 3.',
+      'Coin Battle (up to 12 players): each player picks a Zodiac or Face coin (pick 5 for 5 players). Everyone gets the same number of coins, and the coin with the most left on screen wins. If two or more tie, it is a tie and you can play a final.',
+      'Memory Match (1–4 players): remember the coin faces for 3 seconds. When they all flip over, ' + (pc ? 'click' : 'tap') + ' and shake to mix them up. Then flip two at a time; matching pairs disappear. Solo play records your tries and time; with friends, a match gives you another turn and the most pairs wins.',
+      'Coin Flick (1–4 players): each player picks a coin. Pull the coin at the bottom back and let go to flick it. The bullseye is 50, then 30, and the outer ring 10. Coins that do not cross the dotted line are removed. Everyone throws 5 times, and you can knock other coins away.',
+      'Find the Hidden Coin: look at the coin to find, then ' + (pc ? 'click' : 'tap') + ' and shake to bury it under the others. Push coins aside, find it and tap it. You have 60 seconds.',
+      'If you stop shaking for the wait time (2 seconds by default), the coins stop.' + (pc ? '' : ' Your phone vibrates when they stop.'),
+      'Coins at least half inside the screen slide in; coins less than half inside disappear off screen.',
+      (pc ? '' : 'Turn your phone back and ') + 'count the coins on screen.',
+      'Push coins aside to see the answer written on the floor.',
+      (pc ? 'Double-click' : 'Double-tap') + ' to drop new coins. Use the menu button at the top right to come back here.',
+    ];
+    if (!pc) items.push(tr('흔드는 방향과 동전 움직임이 반대로 느껴지면 설정에서 축 반전을 바꿔 보세요.', 'If the coins seem to move the wrong way, change Flip axes in Settings.'));
+    document.getElementById('helpList').innerHTML = items.map(t => `<li>${t}</li>`).join('');
+  }
+
+  // 언어 바꾸기: data-en이 있는 글씨는 영어/한국어를 바꿔 끼우고, 화면마다 다시 그린다
+  function applyLang() {
+    document.documentElement.lang = settings.lang;
+    document.title = tr('코인 셰이크', 'Coin Shake');
+    document.querySelectorAll('[data-en]').forEach(el => {
+      if (el.dataset.ko === undefined) el.dataset.ko = el.innerHTML;
+      el.innerHTML = settings.lang === 'ko' ? el.dataset.ko : el.dataset.en;
+    });
+    document.querySelectorAll('[data-act="lang"]').forEach(b => b.classList.toggle('on', b.dataset.lang === settings.lang));
+    buildPhysControls();
+    refreshSettings();
+    if (!panels.zodiac.hidden) refreshZodiac(true);
+    if (!panels.coin.hidden) refreshCoinShop();
+    if (!panels.bg.hidden) refreshBgShop();
+    fillHelp();
+    hudCache = ''; updateHud();
+  }
+
+  menu.addEventListener('pointerdown', e => e.stopPropagation());
+  menu.addEventListener('click', e => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    initAudio();
+    const act = btn.dataset.act;
+    if (act === 'start') showPanel('mode');
+    else if (act === 'mode') {
+      mode = Number(btn.dataset.mode);
+      if (mode === 2 || mode === 5) { settings.zodiac = []; showPanel('zodiac'); refreshZodiac(true); }   // 고르는 화면은 늘 아무것도 안 고른 채로 시작
+      else if (mode === 3) showPanel('spread');
+      else if (mode === 4) { showPanel('memo'); refreshMemo(); }
+      else enterGame();
+    }
+    else if (act === 'zod') {
+      const raw = btn.dataset.zod, z = /^\d+$/.test(raw) ? Number(raw) : raw, sel = settings.zodiac;
+      const order = battleSet().items();   // 고른 순서와 상관없이 목록 순서대로
+      if (!sel.includes(z) && sel.length >= pickRange()[1]) return;   // 동전 튕기기는 4명까지
+      settings.zodiac = sel.includes(z) ? sel.filter(x => x !== z) : sel.concat(z).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+      saveSettings(); refreshZodiac();
+    }
+    else if (act === 'lang') { settings.lang = btn.dataset.lang === 'ko' ? 'ko' : 'en'; saveSettings(); applyLang(); }
+    else if (act === 'battleSet') {   // 종류를 바꾸면 고른 것은 비운다
+      if (settings.battleSet !== btn.dataset.set) { settings.battleSet = btn.dataset.set; settings.zodiac = []; saveSettings(); refreshZodiac(true); }
+    }
+    else if (act === 'zodGo') { if (settings.zodiac.length >= pickRange()[0]) { finalists = null; enterGame(); } }
+    else if (act === 'memPairs') { settings.memPairs = Number(btn.dataset.v); saveSettings(); refreshMemo(); }
+    else if (act === 'memPlayers') { settings.memPlayers = Number(btn.dataset.v); saveSettings(); refreshMemo(); }
+    else if (act === 'memGo') enterGame();
+    else if (act === 'spread') { settings.tarotSpread = Number(btn.dataset.spread) === 3 ? 3 : 1; saveSettings(); enterGame(); }
+    else if (act === 'toMode') showPanel('mode');
+    else if (act === 'settings') showPanel('settings');
+    else if (act === 'phys') showPanel('phys');
+    else if (act === 'bgShop') { showPanel('bg'); refreshBgShop(); }
+    else if (act === 'coinShop') { showPanel('coin'); refreshCoinShop(); }
+    else if (act === 'pickBg') { settings.bg = btn.dataset.bg; saveSettings(); bgCanvas = makeBackground(); refreshBgShop(); }
+    else if (act === 'pickCoin') {
+      const c = COIN_SKINS.find(x => x.key === btn.dataset.coin);
+      if (c && (settings.rounds || 0) >= c.unlock) { settings.coin = c.key; saveSettings(); coinSprite = makeCoinSprite(R, dpr, skinKey()); faceSprites = {}; refreshCoinShop(); }
+    }
+    else if (act === 'help') { fillHelp(); showPanel('help'); }
+    else if (act === 'back') showPanel('title');
+
+    const set = btn.dataset.set || (btn.parentElement && btn.parentElement.dataset.set);
+    if (set === 'sound') settings.sound = !settings.sound;
+    else if (set === 'music') { settings.music = !settings.music; if (!settings.music) stopMusic(); }
+    else if (set === 'sparks') settings.sparks = !settings.sparks;
+    else if (set === 'vibrate') { settings.vibrate = !settings.vibrate; if (settings.vibrate && navigator.vibrate) navigator.vibrate(60); }
+    else if (act === 'resetPhys') {
+      for (const d of PHYS_DEFS) P[d.key] = d.def;
+      applyPhysChange('coinSize');
+      saveSettings(); refreshSettings();
+    }
+    else if (set === 'flip' && input.name === 'motion') input.cycleFlip();
+    if (set) { saveSettings(); refreshSettings(); if (set === 'sound' && settings.sound) playClink(0.6, false); }
+  });
+
+  menuBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  menuBtn.addEventListener('click', e => { e.stopPropagation(); openTitle(); });
+
+  resize();
+  buildPhysControls();
+  fillHelp();
+  openTitle();
+  applyLang();
+  requestAnimationFrame(frame);
+
+  // 테스트용 (콘솔에서 확인 가능)
+  window.__coinShake = {
+    get state() { return state; },
+    get coins() { return coins; },
+    get finalCount() { return finalCount; },
+    get sparks() { return sparks.length; },
+    get hitLoaded() { return !!(hitBufs.normal && hitBufs.tarot); },
+    get view() { return { W, H, BW, BH, viewX, viewY, R, screenRect, bodyRect }; },
+    start: () => { if (state === 'ready' || state === 'stopped') startRound(); },
+    // 확률 시험: 실제 물리로 여러 판을 빠르게 돌려 화면 안에 남은 개수를 센다
+    sim(opts) {
+      const { rounds = 100, scale = 0, n = 10, size = 1, shake = [2, 5], simMode = 1, phys = {}, style = 'normal', mix = {} } = opts || {};
+      const mixSave = Object.assign({}, MIX); Object.assign(MIX, mix);
+      const physSave = {}; for (const k in phys) { physSave[k] = P[k]; P[k] = phys[k]; }
+      const save = { coins, state, mode, coinSize: P.coinSize, sparks: settings.sparks, coinsSet: settings.coins };
+      P.coinSize = size; settings.sparks = false; settings.coins = n; mode = simMode; boxOverride = scale;
+      R = minDim / 9 * effCoinSize(); applyBox();
+      const counts = [], battle = [];
+      for (let r = 0; r < rounds; r++) {
+        // 떨어뜨린 직후처럼 화면 안에 흩어 놓기
+        coins = [];
+        for (let i = 0; i < n; i++) {
+          let x, y, tries = 0;
+          do { x = viewX + R + Math.random() * (W - 2 * R); y = viewY + R + Math.random() * (H - 2 * R); }
+          while (tries++ < 50 && coins.some(o => Math.hypot(o.x - x, o.y - y) < 2 * R));
+          coins.push({ x, y, vx: 0, vy: 0, ang: 0, w: 0, fric: randFric(), kind: i % 2 ? 'silver' : 'gold' });
+        }
+        const body = new PhoneBody(), hand = new HumanShaker();
+        newFloor();
+        // 흔드는 버릇 흉내: snap = 손목을 한쪽으로 세게 꺾는 버릇(방향 고정), gentle = 살살
+        const th = Math.random() * Math.PI * 2, sgn = Math.random() < 0.5 ? -1 : 1;
+        if (style === 'snap' || style === 'gentle') {
+          const ns = hand.newStroke.bind(hand), np = hand.newPattern.bind(hand);
+          const fix = () => {
+            if (style === 'snap') { hand.theta = th; hand.asym = 0.7 * sgn; hand.nextAmp = Math.max(hand.nextAmp, 0.05); }
+            if (style === 'gentle') { hand.nextAmp = 0.012 + Math.random() * 0.01; }
+          };
+          hand.newStroke = () => { ns(); fix(); };
+          hand.newPattern = () => { np(); fix(); };
+          fix(); hand.amp = hand.nextAmp;
+        }
+        const T = shake[0] + Math.random() * (shake[1] - shake[0]);
+        state = 'shaking';
+        for (let t = 0; t < T + 1.5; t += DT) {
+          // endsnap: 평소처럼 흔들다가 마지막 0.4초에 한쪽으로 세게 휙
+          if (style === 'endsnap' && t > T - 0.4 && t < T) { hand.nextAmp = 0.09; hand.asym = 0.7 * sgn; hand.theta = th; }
+          body.step(hand.target(DT, t < T), DT);
+          physicsStep(body.acc.x * P.shake, body.acc.y * P.shake);
+        }
+        counts.push(coins.filter(isOnScreen).length);
+        const vis = coins.filter(isOnScreen), g = vis.filter(c => c.kind === 'gold').length;
+        battle.push(Math.sign(g - (vis.length - g)));
+      }
+      coins = save.coins; state = save.state; mode = save.mode; P.coinSize = save.coinSize; settings.sparks = save.sparks; settings.coins = save.coinsSet;
+      for (const k in physSave) P[k] = physSave[k];
+      Object.assign(MIX, mixSave); floorBumps = [];
+      boxOverride = 0; R = minDim / 9 * effCoinSize(); applyBox(); sparks.length = 0;
+      const half = n / 2;
+      const m3 = [0, 1, 2].map(r => counts.filter(c => c > 0 && c % 3 === r).length / rounds);
+      const hist = Array.from({ length: n + 1 }, (_, k) => counts.filter(c => c === k).length / rounds);
+      const vs = { gold: battle.filter(x => x > 0).length / rounds, silver: battle.filter(x => x < 0).length / rounds, tie: battle.filter(x => x === 0).length / rounds };
+      return { vs, hist, zero: hist[0], m3, box: scale, mean: counts.reduce((x, y) => x + y, 0) / rounds, low: counts.filter(c => c > 0 && c < half).length / rounds, high: counts.filter(c => c > half).length / rounds };
+    },
+  };
+
+  // ───────────────────────── 스크롤 바 ─────────────────────────
+  // 설정·도움말·운세 카드: 스크롤하는 동안만 얇은 막대가 보였다가 잠시 뒤 사라진다 (휴대폰과 같은 방식)
+  document.addEventListener('scroll', e => {
+    const el = e.target;
+    if (!(el instanceof HTMLElement) || !el.matches('.rows.scroll, .fc-scroll, #helpList')) return;
+    let th = el.querySelector(':scope > .sb-thumb');
+    if (!th) { th = document.createElement('div'); th.className = 'sb-thumb'; el.appendChild(th); }
+    const ch = el.clientHeight, sh = el.scrollHeight;
+    if (sh <= ch + 1) return;
+    const h = Math.max(24, ch * ch / sh);
+    th.style.height = h + 'px';
+    th.style.top = el.scrollTop + (el.scrollTop / (sh - ch)) * (ch - h) + 'px';
+    th.classList.add('on');
+    clearTimeout(th._t);
+    th._t = setTimeout(() => th.classList.remove('on'), 800);
+  }, true);
+  // PC: 손 모양 커서로 잡아 끌면 스크롤 (휴대폰에서 손가락으로 끄는 것처럼). 버튼·조절 막대에서 시작하면 그대로 그 조작
+  let scrollDrag = null;
+  document.addEventListener('pointerdown', e => {
+    if (e.pointerType !== 'mouse' || e.button !== 0) return;
+    const el = e.target.closest && e.target.closest('.rows.scroll, .fc-scroll, #helpList');
+    if (!el || e.target.closest('button, input, select, a')) return;
+    scrollDrag = { el, y: e.clientY, top: el.scrollTop, moved: false };
+  }, true);
+  window.addEventListener('pointermove', e => {
+    if (!scrollDrag) return;
+    const dy = e.clientY - scrollDrag.y;
+    if (Math.abs(dy) > 4) { scrollDrag.moved = true; scrollDrag.el.classList.add('dragging'); }
+    if (scrollDrag.moved) scrollDrag.el.scrollTop = scrollDrag.top - dy;
+  });
+  window.addEventListener('pointerup', () => {
+    if (!scrollDrag) return;
+    scrollDrag.el.classList.remove('dragging');
+    if (scrollDrag.moved) window.addEventListener('click', ev => { ev.stopPropagation(); ev.preventDefault(); }, { capture: true, once: true });
+    scrollDrag = null;
+  });
+
+  // ───────────────────────── PWA ─────────────────────────
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('sw.js').catch(() => {});
+    });
+  }
+})();

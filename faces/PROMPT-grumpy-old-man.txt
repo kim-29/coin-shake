@@ -1,0 +1,47 @@
+Create ONE sprite sheet image of a single character's face for a mobile coin game.
+
+LAYOUT
+- A grid of 4 columns x 6 rows = 24 equal square cells, no gaps, no borders, no grid lines, no text or labels.
+- Each cell is a perfect square (for example 512x512, so the whole sheet is 2048x3072, a 2:3 portrait image).
+- Read order: left to right, top to bottom.
+
+CHARACTER (identical in every cell)
+- WHO: a grumpy, cranky old man in his 70s, completely bald and shiny head, deep wrinkles, bushy white eyebrows, a sour frowning mouth, small round glasses, wearing an old cardigan. Even his calm face looks a bit grumpy.
+- The exact same character in all 24 cells: same face shape, hairstyle, hair color, eye color, clothing, art style, size and position.
+- Soft hand-drawn anime-style illustration, warm colors.
+- Head and upper shoulders only, facing forward, face centered in the cell.
+- Leave a little space above and beside the head. Keep nothing important in the cell corners, because each cell will be cropped to a circle.
+- Plain single-color light sky-blue background in every cell.
+- No text, no frames, no coin pattern.
+
+CELLS (only the facial expression and small head movement change)
+Row 1:
+ 1. calm, relaxed, almost neutral default face
+ 2. eyes and head turned slightly toward the LEFT side of the image, checking something there
+ 3. eyes and head turned slightly toward the RIGHT side of the image, checking something there
+ 4. nod frame 1: facing forward with a gentle smile
+Row 2:
+ 5. nod frame 2: head tilted slightly down
+ 6. nod frame 3: head tilted further down, eyes closed
+ 7. nod frame 4: head slightly down, gentle smile
+ 8. thinking hard: eyebrows drawn together, eyes rolled upward
+Row 3:
+ 9. confident smirk, only one corner of the mouth raised
+10. angry: eyebrows sharply furrowed, teeth clenched
+11. blink frame 1: eyes half closed
+12. blink frame 2: eyes fully closed
+Row 4:
+13. frightened: wide eyes, open mouth, one drop of cold sweat
+14. bracing against an impact: eyes squeezed shut, teeth gritted
+15. dizzy frame 1: spiral swirl eyes, small stars circling above the head
+16. dizzy frame 2: same, stars and head rotated a little further
+Row 5:
+17. dizzy frame 3: same, rotated a little further
+18. dizzy frame 4: same, rotated a little further
+19. joyful winner frame 1: eyes closed, big open-mouth smile, a few sparkles
+20. joyful winner frame 2: same joy, head tilted the other way, sparkles moved
+Row 6:
+21. sad frame 1: drooping eyebrows, tears welling up
+22. sad frame 2: same, a tear rolling down the cheek
+23. disappointed frame 1: lips pouting, eyes looking down
+24. disappointed frame 2: same, small sigh, head turned slightly away
