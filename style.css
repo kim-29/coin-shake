@@ -746,3 +746,9 @@ html, body {
 
 .g-row { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2); }
 .g-row .btn { width: 100%; padding: calc(var(--u) * 2.4) calc(var(--u) * 1); font-size: calc(var(--u) * 3.3); white-space: nowrap; }
+
+/* 키보드가 올라올 때 입력칸이 가려지지 않도록 스크롤 영역 아래에 여백 */
+.rows.scroll { padding-bottom: var(--kb, 0px); }
+html, body { overscroll-behavior: none; }
+/* 글자를 입력하는 동안은 안내 글을 접어 좁아진 화면을 입력칸에 쓴다 */
+html.typing #coinPanel .pick-note, html.typing #coinPanel #coinTip { display: none; }

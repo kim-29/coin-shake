@@ -366,10 +366,13 @@
 
 
   // ───────────────────────── 화면 / 상자 크기 ─────────────────────────
+  const typingNow = () => { const e = document.activeElement; return !!e && (e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !['file', 'checkbox', 'radio', 'range', 'button'].includes(e.type))); };
   function readViewport() {
     const vv = window.visualViewport;
     const w = vv ? vv.width : window.innerWidth;
-    const h = vv ? vv.height : window.innerHeight;
+    let h = vv ? vv.height : window.innerHeight;
+    // 글자를 입력하는 동안 키보드 때문에 줄어든 높이는 무시해서 화면 배치를 그대로 둔다
+    if (typingNow() && winH && Math.abs(w - winW) < 2 && h < winH) h = winH;
     return { w: Math.max(1, Math.round(w || window.innerWidth)), h: Math.max(1, Math.round(h || window.innerHeight)) };
   }
 
@@ -4244,6 +4247,22 @@
     requestAnimationFrame(() => { resizeQueued = false; resize(); });
   };
   window.addEventListener('resize', queueResize);
+  // 키보드가 올라오면: 레이아웃은 그대로 두고, 가려지는 만큼 아래 여백을 늘려 입력칸이 보이게 스크롤한다
+  const kbPad = () => {
+    const vv = window.visualViewport;
+    const kb = typingNow() && vv ? Math.max(0, Math.round(window.innerHeight - vv.height - vv.offsetTop)) : 0;
+    document.documentElement.style.setProperty('--kb', kb + 'px');
+    return kb;
+  };
+  const revealInput = () => {
+    kbPad();
+    const e = document.activeElement;
+    if (typingNow() && e.scrollIntoView) e.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    if (window.scrollX || window.scrollY) window.scrollTo(0, 0);
+  };
+  document.addEventListener('focusin', () => { document.documentElement.classList.toggle('typing', typingNow()); setTimeout(revealInput, 250); setTimeout(revealInput, 600); });
+  document.addEventListener('focusout', () => setTimeout(() => { document.documentElement.classList.toggle('typing', typingNow()); kbPad(); if (window.scrollX || window.scrollY) window.scrollTo(0, 0); queueResize(); }, 150));
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', () => { if (typingNow()) revealInput(); });
   window.addEventListener('orientationchange', () => setTimeout(queueResize, 150));
   if (window.visualViewport) window.visualViewport.addEventListener('resize', queueResize);
   if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', queueResize);
