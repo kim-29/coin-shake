@@ -1,4 +1,4 @@
-/* 코인 셰이크 — HTML/CSS/JS만 사용, 외부 라이브러리 없음 */
+/* 코인 오라클 — HTML/CSS/JS만 사용, 외부 라이브러리 없음 */
 (() => {
   'use strict';
 
@@ -473,7 +473,7 @@
     sym: '', symFill: '#f6d77a', symShadow: 'rgba(0,0,0,0.5)', rot: 0, stars: true,
   };
 
-  // ── 동전 뒷면: 동색 바탕에 별 (앞면/뒷면 던지기, 타로·짝 맞추기의 뒤집힌 동전) ──
+  // ── 동전 뒷면: 동색 바탕에 별 (동전 던지기 던지기, 타로·짝 맞추기의 뒤집힌 동전) ──
   // BACK_STYLE: 'E1' 펜타클(원 + 선 별), 'E2' 두 겹 테 펜타클, 'E3' 별을 채운 펜타클 / 예전 시안 'A'~'D'
   const BACK_STYLE = 'E1';
   // pal: 앞면 코인의 색 (뒷면도 같은 색 동전). 없으면 동색
@@ -531,7 +531,7 @@
     sym: ' ', symFill: 'rgba(0,0,0,0)', symShadow: 'rgba(0,0,0,0)', rot: 0, drawSym: drawStarBack,
   };
 
-  // ── 내 코인 (앞면/뒷면, 잔돈 맞추기에서 쓰는 동전). 모양만 다르고 크기·물리는 같다 ──
+  // ── 내 코인 (동전 던지기, 잔돈 맞추기에서 쓰는 동전). 모양만 다르고 크기·물리는 같다 ──
   // 새 코인은 이 목록에 추가. unlock: 그 판 수만큼 하면 열리게 할 때 쓰는 값 (지금은 모두 0이라 처음부터 열려 있음)
   const COIN_SKINS = [
     { key: 'gold', name: '기본 금화', en: 'Gold coin', unlock: 0 },
@@ -647,7 +647,7 @@
   const faceBgCss = col => { const f = facePalette(col); return `radial-gradient(circle at 35% 30%, ${f[0]}, ${f[1]} 40%, ${f[2]} 85%, ${f[3]})`; };
   // 표정 그림의 한 장면을 동전 앞면(금색 테두리 안쪽)에 둥글게 오려 붙인 동전 그림
   let faceSprites = {};
-  // sc: 크게 그릴 때(앞면/뒷면의 큰 동전) 그만큼 고해상도로 만들어 흐려지지 않게
+  // sc: 크게 그릴 때(동전 던지기의 큰 동전) 그만큼 고해상도로 만들어 흐려지지 않게
   function faceSprite(pack, ex, f, sc = 1) {
     const im = packImg(pack, ex);
     if (!im) return null;
@@ -762,7 +762,7 @@
   const unlockedSkins = () => COIN_SKINS.filter(c => (settings.rounds || 0) >= c.unlock);
   if (settings.coin === 'face') settings.coin = 'gold';
   const skinKey = () => (unlockedSkins().some(c => c.key === settings.coin) ? settings.coin : 'gold');
-  // 앞면/뒷면·잔돈 맞추기에 쓸 코인: 기본 코인(모양) 말고 세트 코인·내가 만든 코인도 고를 수 있음. 세트 코인이면 그 id, 아니면 null
+  // 동전 던지기·잔돈 맞추기에 쓸 코인: 기본 코인(모양) 말고 세트 코인·내가 만든 코인도 고를 수 있음. 세트 코인이면 그 id, 아니면 null
   function mySetCoin() {
     const v = settings.coin;
     if (typeof v === 'number') return v >= 0 && v < 12 ? v : null;
@@ -1131,7 +1131,7 @@
     ...ICON_SETS.map(st => ({ key: st.key, name: st.name, en: st.en, items: () => st.coins.map(c => 'ic:' + c[0]) })),
   ];
   // 동전 대결에서 고를 수 있는 세트: 기본 세트 + 내가 만든 세트
-  const userSetOf = st => ({ key: 'user:' + st.id, name: st.name || tr('이름 없는 세트', 'Untitled set'), en: st.name || 'Untitled set', user: st.id, items: () => st.coins.filter(c => custom.coins[c]).map(c => 'u:' + c) });
+  const userSetOf = st => ({ key: 'user:' + st.id, name: st.name || tr('이름 없는 선택세트', 'Untitled set'), en: st.name || 'Untitled set', user: st.id, items: () => st.coins.filter(c => custom.coins[c]).map(c => 'u:' + c) });
   const battleSets = () => BATTLE_SETS.concat(custom.sets.map(userSetOf));
   const battleSet = () => battleSets().find(b => b.key === settings.battleSet) || BATTLE_SETS[0];
   const playerName = id => coinName(id);
@@ -1739,7 +1739,7 @@
     o.start(now); o.stop(now + dur + 0.02);
   }
   const tickSound = () => beep(880, 0.09, 0.16);                       // 째깍
-  const goSound = () => { beep(1046, 0.1, 0.18); setTimeout(() => beep(1568, 0.22, 0.2), 100); };  // 시작!
+  const goSound = () => { beep(330, 0.1, 0.18); setTimeout(() => beep(330, 0.22, 0.2), 130); };  // 시작! 낮은 같은 음 두 번 (미 · 미)
 
   // ───────────────────────── 배경 음악 (흔드는 동안) ─────────────────────────
   // 150BPM, Am–F–C–G 4마디 반복: 킥, 박수, 하이햇, 베이스, 아르페지오, 짧은 멜로디
@@ -2104,7 +2104,7 @@
       a = { x: 20 * Math.sin(autoShake * 19), y: 16 * Math.cos(autoShake * 15) };
     }
     const mag = Math.hypot(a.x, a.y);
-    if (mode === 1) { lastAccel = { x: 0, y: 0 }; if (mag >= MOTION_THRESHOLD) startToss(); return; }   // 앞면/뒷면: 흔들면 던짐
+    if (mode === 1) { lastAccel = { x: 0, y: 0 }; return; }   // 동전 던지기: 흔들기는 쓰지 않고 클릭으로만 던짐
     if (mag >= MOTION_THRESHOLD) { shakenOnce = true; idleTime = 0; }
     else if (shakenOnce) idleTime += dt;
     // 아주 약한 움직임(손 떨림, 내려놓은 휴대폰의 센서 잡음)은 동전에 전하지 않는다
@@ -2115,7 +2115,7 @@
     updateHud();
   }
 
-  // ───────────────────────── 앞면/뒷면 (모드 1) ─────────────────────────
+  // ───────────────────────── 동전 던지기 (모드 1) ─────────────────────────
   // 큰 동전 하나를 터치하거나 흔들면 위로 던져져 빙글빙글 돌다 떨어진다. 앞면 = 기본 코인 그림, 뒷면 = 별
   let toss = null;   // { phase: 'wait' | 'fly' | 'land', t, ang(현재 각도: 0 앞면, π 뒷면), a0, a1, result }
   let tossSprites = {};
@@ -2225,7 +2225,7 @@
 
   function startDrop() {
     mem = null; hid = null; nextStage = false;
-    if (mode === 1) { startTossWait(); return; }   // 앞면/뒷면: 동전을 쏟지 않고 큰 동전 하나
+    if (mode === 1) { startTossWait(); return; }   // 동전 던지기: 동전을 쏟지 않고 큰 동전 하나
     const total = coinTotal();
     updateCoinRadius();
     applyBox();
@@ -2501,7 +2501,7 @@
     } else if (state === 'countdown') {
       setHud(dev, String(Math.max(1, Math.ceil(countdownLeft))), '', '');
     } else if (state === 'shaking') {
-      setHud(dev, '', shakenOnce || (mode === 1 && toss && toss.phase !== 'wait') ? '' : mode === 4 ? tr('휴대폰을 클릭하거나 흔드세요', 'Tap the phone or shake it') : input.hint, '');
+      setHud(dev, '', shakenOnce || (mode === 1 && toss && toss.phase !== 'wait') ? '' : mode === 1 ? tr('클릭하면 동전을 던져요', 'Click to toss the coin') : mode === 4 ? tr('휴대폰을 클릭하거나 흔드세요', 'Tap the phone or shake it') : input.hint, '');
     } else if (state === 'stopped') {
       const pickMsg = !tarotPicking() ? '' : reveal && reveal.opened ? ''
         : reveal ? tr('가운데 동전을 누르면 깨지면서 카드가 나와요 · 다른 동전을 눌러 바꿀 수 있어요', 'Tap the center coin to break it open · or tap another coin to switch') : '';
@@ -2888,7 +2888,7 @@
 
   // 바닥에 새겨진 숫자: 끝난 뒤에만 나타나고, 동전 밑에 깔려 있다
   // ───────────────────────── 모드 ─────────────────────────
-  // 화면 번호와 내부 번호: 모드 1 타로 운세(3), 모드 2 앞면/뒷면(1), 모드 3 잔돈 맞추기(0), 모드 4 동전 대결(2)
+  // 화면 번호와 내부 번호: 모드 1 타로 운세(3), 모드 2 동전 던지기(1), 모드 3 잔돈 맞추기(0), 모드 4 동전 대결(2)
   let mode = 0;
   const resultEl = document.getElementById('result');
   const modeTag = document.getElementById('modeTag');
@@ -2901,12 +2901,12 @@
   const players = () => finalists || settings.zodiac;
 
   function modeLabel() {
-    if (mode === 1) return tr('앞면/뒷면', 'Heads or Tails');
+    if (mode === 1) return tr('동전 던지기', 'Coin Toss');
     if (mode === 2) return finalists ? tr(`동전 대결 · 결승전 (${finalists.length}인)`, `Coin Battle · Final (${finalists.length})`) : tr(`동전 대결 (${players().length}인용)`, `Coin Battle (${players().length} players)`);
     if (mode === 4) return tr(`짝 맞추기 · ${settings.memStage}단계 ${settings.memPairs}짝 · ${settings.memPlayers}인`, `Memory · Stage ${settings.memStage} (${settings.memPairs} pairs) · ${settings.memPlayers}P`);
     if (mode === 6) return tr(`숨은 코인 찾기 · ${settings.hideStage}단계`, `Hidden Coin · Stage ${settings.hideStage}`);
     if (mode === 3) return settings.tarotSpread === 3 ? tr('타로 운세 · 3장 (과거·현재·미래)', 'Tarot · 3 cards (past·present·future)') : tr('타로 운세 · 1장', 'Tarot · 1 card');
-    return tr('잔돈 맞추기 (3인용)', 'Make Change (3 players)');
+    return tr('잔돈 맞추기 (3항 선택운)', 'Make Change (3-way pick)');
   }
 
   function clearResult() {
@@ -3961,15 +3961,29 @@
   endBar.addEventListener('click', onEndButton);
 
   // 결과 효과음
-  function jingle(tone) {
-    const seqs = {
-      // 휴대폰을 뒤집기 전에 소리로 결과를 알 수 없도록, 누가 이겼든 같은 소리 (무승부만 다름)
-      win: [523, 659, 784, 1047], high: [523, 659, 784, 1047], low: [523, 659, 784, 1047],
-      lose: [523, 466, 415, 349], draw: [659, 659],
-      p1: [523, 659, 784, 1047], p2: [523, 659, 784, 1047], p3: [523, 659, 784, 1047],
-    };
-    (seqs[String(tone).split(' ')[0]] || seqs.draw).forEach((f, i) => setTimeout(() => beep(f, i === 3 ? 0.35 : 0.13, 0.17), i * 120));
+  // 북 치는 소리 하나: 낮은 음이 살짝 높게 시작해 금방 내려앉음 (휴대폰 스피커에서도 들리게 세모파 + 저역 통과)
+  function thump(freq, dur, vol) {
+    if (!settings.sound || !actx || actx.state !== 'running') return;
+    const out = audioChain(), now = actx.currentTime;
+    const o = actx.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(freq * 1.5, now);
+    o.frequency.exponentialRampToValueAtTime(freq, now + 0.06);
+    const f = actx.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 900;
+    const g = actx.createGain();
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(vol, now + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    o.connect(f).connect(g).connect(out);
+    o.start(now); o.stop(now + dur + 0.02);
   }
+  function jingle(tone) {
+    // 결과 소리 = 시작 소리와 같은 소리 (낮은 같은 음 두 번). 누가 이겼든 같은 소리
+    goSound();
+  }
+
+
 
   function drawFloorCount() {
     if (mode === 1 || mode === 2) return;   // 동전 대결은 결과 글씨로 동물별 개수를 보여 줌
@@ -4306,7 +4320,7 @@
     go.disabled = n < lo;
     document.getElementById('zodiacCount').textContent = n < lo ? (lo === 1 ? tr('1개 이상 골라 주세요', 'Pick 1 or more') : tr('2개 이상 골라 주세요', 'Pick 2 or more'))
       : n === 1 ? tr('혼자 하기 · 점수 도전', 'Solo · score challenge') : tr(`${n}개 골랐어요 · ${n}인용`, `${n} picked · ${n} players`);
-    document.querySelector('#zodiacPanel .zod-tip').textContent = tr('2~12개를 골라요. 다른 세트의 코인과 섞어 골라도 돼요.', 'Pick 2 to 12 coins. You can mix coins from different sets.');
+    document.querySelector('#zodiacPanel .zod-tip').textContent = tr('2~12개를 골라요. 다른 선택세트의 코인과 섞어 골라도 돼요.', 'Pick 2 to 12 coins. You can mix coins from different sets.');
   }
 
   // 코인 고르는 화면: 몇 개까지 고를 수 있는지 [최소, 최대]
@@ -4320,7 +4334,7 @@
     go.disabled = locked;
     const note = document.getElementById('memLock');
     note.hidden = !locked;
-    note.textContent = tr(`이 단계는 코인이 ${settings.memPairs}종 필요해요. 지금 세트 코인은 ${allCoinIds().length}종이라 ${memMaxStage()}단계까지 할 수 있어요.`,
+    note.textContent = tr(`이 단계는 코인이 ${settings.memPairs}종 필요해요. 지금 선택세트 코인은 ${allCoinIds().length}종이라 ${memMaxStage()}단계까지 할 수 있어요.`,
       `This stage needs ${settings.memPairs} kinds of coins. You have ${allCoinIds().length} set coins, enough for stage ${memMaxStage()}.`);
     document.querySelectorAll('#memoPanel [data-act="memPlayers"]').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === settings.memPlayers));
   }
@@ -4409,7 +4423,7 @@
     head.innerHTML = '';
     requestAnimationFrame(startFaceIcons);
     const [view, a, b] = (coinView || '').split(':');
-    const pickNote = tr('코인을 누르면 기본 코인으로 설정돼요 (앞면/뒷면·잔돈 맞추기에 나오는 동전)', 'Tap a coin to set it as your default coin (used in Heads or Tails and Make Change)');
+    const pickNote = tr('코인을 누르면 기본 코인으로 설정돼요 (동전 던지기·잔돈 맞추기에 나오는 동전)', 'Tap a coin to set it as your default coin (used in Coin Toss and Make Change)');
     if (view === 'set' && a === 'basic') {
       const next = COIN_SKINS.find(c => c.unlock > n);
       tip.innerHTML = tr(`클래식 코인 · ${COIN_SKINS.length}개<br>`, `Classic coins · ${COIN_SKINS.length}<br>`) + pickNote +
@@ -4434,20 +4448,20 @@
     }
     const us = (view === 'edit' || view === 'add' || view === 'coin') && userSetById(a);
     if (view === 'edit' && us) {
-      tip.innerHTML = tr('세트 이름과 코인 이름을 마음대로 정해요. 코인을 누르면 이름을 바꾸거나 뺄 수 있어요.<br>이 휴대폰(브라우저)에만 저장돼요.',
+      tip.innerHTML = tr('선택세트 이름과 코인 이름을 마음대로 정해요. 코인을 누르면 이름을 바꾸거나 뺄 수 있어요.<br>이 휴대폰(브라우저)에만 저장돼요.',
         'Name the set and its coins as you like. Tap a coin to rename or remove it.<br>Saved only on this device (browser).');
       head.innerHTML = backBtn('coinSetBack', tr('← 내 코인', '← My coins')) +
-        `<label class="name-row"><span>${tr('세트 이름', 'Set name')}</span><input type="text" maxlength="20" data-inp="setName" data-set="${us.id}" value="${esc(us.name || '')}" placeholder="${tr('예: 점심 메뉴', 'e.g. Lunch menu')}"></label>` +
+        `<label class="name-row"><span>${tr('선택세트 이름', 'Set name')}</span><input type="text" maxlength="20" data-inp="setName" data-set="${us.id}" value="${esc(us.name || '')}" placeholder="${tr('예: 점심 메뉴', 'e.g. Lunch menu')}"></label>` +
         `<h3 class="pick-head">${tr(`코인 ${us.coins.length}개`, `${us.coins.length} coins`)}</h3>`;
       grid.innerHTML = us.coins.filter(c => custom.coins[c]).map(c => coinTile('u:' + c, `data-act="coinEdit" data-set="${us.id}" data-coin="${c}"`).replace('class="pick coin view act"', `class="pick coin view act${mySetCoin() === 'u:' + c ? ' on' : ''}"`)).join('') +
         `<button type="button" class="pick coin add" data-act="coinAdd" data-set="${us.id}"><b>＋</b><span>${tr('코인 넣기', 'Add coins')}</span></button>` +
-        `<button type="button" class="btn sub set-del" data-act="setDel" data-set="${us.id}"><b>${delArm === 'set:' + us.id ? tr('한 번 더 누르면 세트를 지워요', 'Tap again to delete the set') : tr('세트 지우기', 'Delete set')}</b></button>`;
+        `<button type="button" class="btn sub set-del" data-act="setDel" data-set="${us.id}"><b>${delArm === 'set:' + us.id ? tr('한 번 더 누르면 선택세트를 지워요', 'Tap again to delete the set') : tr('선택세트 지우기', 'Delete set')}</b></button>`;
       return;
     }
     if (view === 'coin' && us && custom.coins[b]) {
       const c = custom.coins[b];
       tip.innerHTML = tr('코인 이름을 정해요. 동전 대결 결과에도 이 이름이 나와요.', 'Name this coin. The result shows this name too.');
-      head.innerHTML = backBtn('coinEditBack', tr(`← ${esc(us.name || '내 세트')}`, `← ${esc(us.name || 'My set')}`), ` data-set="${us.id}"`);
+      head.innerHTML = backBtn('coinEditBack', tr(`← ${esc(us.name || '내 선택세트')}`, `← ${esc(us.name || 'My set')}`), ` data-set="${us.id}"`);
       grid.innerHTML = `<div class="coin-big">${playerIcon('u:' + b)}</div>` +
         `<label class="name-row"><span>${tr('코인 이름', 'Coin name')}</span><input type="text" maxlength="16" data-inp="coinName" data-coin="${b}" value="${esc(c.name || '')}" placeholder="${tr('예: 짜장면', 'e.g. Noodles')}"></label>` +
         `<button type="button" class="btn sub wide${mySetCoin() === 'u:' + b ? ' on' : ''}" data-act="pickCoin" data-coin="u:${b}"><b>${mySetCoin() === 'u:' + b ? tr('✓ 기본 코인으로 설정됨', '✓ Set as default coin') : tr('기본 코인으로 설정', 'Set as default coin')}</b></button>` +
@@ -4455,13 +4469,13 @@
       return;
     }
     if (view === 'add' && us) {
-      const tabs = [['from', tr('세트에서 가져오기', 'From sets')], ['icon', tr('아이콘', 'Icons')], ['emoji', tr('이모지·글자', 'Emoji/text')], ['photo', tr('사진', 'Photo')]];
-      tip.innerHTML = tr(`<b>${esc(us.name || '내 세트')}</b>에 코인을 넣어요 · 지금 ${us.coins.length}개`, `Add coins to <b>${esc(us.name || 'My set')}</b> · ${us.coins.length} now`);
+      const tabs = [['from', tr('선택세트에서 가져오기', 'From sets')], ['icon', tr('아이콘', 'Icons')], ['emoji', tr('이모지·글자', 'Emoji/text')], ['photo', tr('사진', 'Photo')]];
+      tip.innerHTML = tr(`<b>${esc(us.name || '내 선택세트')}</b>에 코인을 넣어요 · 지금 ${us.coins.length}개`, `Add coins to <b>${esc(us.name || 'My set')}</b> · ${us.coins.length} now`);
       let body = '', note = '';
       if (addTab === 'from') {
         // 이미 넣은 코인은 테두리로 표시
         const added = new Set(us.coins.map(c => custom.coins[c]).filter(c => c && c.base !== undefined && c.base !== null).map(c => String(c.base)));
-        note = tr('누르는 코인이 내 세트에 들어가요. 넣은 코인은 테두리로 표시돼요.', 'Tap coins to add them. Added coins get a border.');
+        note = tr('누르는 코인이 내 선택세트에 들어가요. 넣은 코인은 테두리로 표시돼요.', 'Tap coins to add them. Added coins get a border.');
         body = battleSets().filter(st => st.user !== us.id && st.items().length).map(st =>
             `<h3 class="pick-head">${esc(nm(st))}</h3>` + st.items().map(id => coinTile(id, `data-act="addFrom" data-set="${us.id}" data-src="${esc(String(id))}"`).replace('class="pick coin view act"', `class="pick coin view act${added.has(String(id)) ? ' on' : ''}"`)).join('')).join('');
       } else if (addTab === 'icon') {
@@ -4477,7 +4491,7 @@
         note = tr('사진은 작게 줄여서 이 휴대폰(브라우저)에만 저장돼요. 어디로도 보내지 않아요.', 'Photos are shrunk and saved only on this device. They are never uploaded.');
         body = `<label class="btn primary wide file-btn">${tr('사진 고르기', 'Choose a photo')}<input type="file" accept="image/*" data-inp="photo" data-set="${us.id}" hidden></label>`;
       }
-      head.innerHTML = backBtn('coinEditBack', tr(`← ${esc(us.name || '내 세트')}`, `← ${esc(us.name || 'My set')}`), ` data-set="${us.id}"`) +
+      head.innerHTML = backBtn('coinEditBack', tr(`← ${esc(us.name || '내 선택세트')}`, `← ${esc(us.name || 'My set')}`), ` data-set="${us.id}"`) +
         `<div class="set-tabs add-tabs">${tabs.map(([k, l]) => `<button type="button" class="set-tab${k === addTab ? ' on' : ''}" data-act="addTab" data-tab="${k}">${l}</button>`).join('')}</div>` +
         `<p class="pick-note">${note}</p>`;
       grid.innerHTML = body;
@@ -4492,15 +4506,15 @@
     const cur = mySetCoin(), curName = cur !== null ? coinName(cur) : nm(COIN_SKINS.find(c => c.key === skinKey()));
     const curIcon = cur !== null ? playerIcon(cur) : `<img class="zi" src="${coinThumb(skinKey())}" alt="">`;
     const basic = { name: '클래식 코인', en: 'Classic coins', items: () => COIN_SKINS };
-    grid.innerHTML = `<div class="my-coin"><span class="set-ic">${curIcon}</span><span><small>${tr('기본 코인 (앞면/뒷면·잔돈 맞추기에 나와요)', 'Default coin (used in Heads or Tails & Make Change)')}</small><b>${esc(curName)}</b></span></div>` +
-      `<h3 class="pick-head">${tr('코인 세트', 'Coin sets')}</h3>` +
-      `<p class="pick-note">${tr('세트를 눌러 코인을 보고, 코인을 누르면 기본 코인으로 설정돼요. 세트 코인은 동전 대결·짝 맞추기·숨은 코인 찾기에도 나와요.', 'Open a set and tap a coin to set it as your default coin. Set coins also appear in Coin Battle, Memory Match and Hidden Coin.')}</p>` +
+    grid.innerHTML = `<div class="my-coin"><span class="set-ic">${curIcon}</span><span><small>${tr('기본 코인 (동전 던지기·잔돈 맞추기에 나와요)', 'Default coin (used in Coin Toss & Make Change)')}</small><b>${esc(curName)}</b></span></div>` +
+      `<h3 class="pick-head">${tr('선택세트', 'Coin sets')}</h3>` +
+      `<p class="pick-note">${tr('선택세트를 눌러 코인을 보고, 코인을 누르면 기본 코인으로 설정돼요. 선택세트 코인은 동전 대결·짝 맞추기·숨은 코인 찾기에도 나와요.', 'Open a set and tap a coin to set it as your default coin. Set coins also appear in Coin Battle, Memory Match and Hidden Coin.')}</p>` +
       `<div class="set-list">` + setBtn(basic, `data-act="coinSet" data-key="basic"`, `<img class="zi" src="${coinThumb('gold')}" alt="">`) +
       BATTLE_SETS.map(b2 => setBtn(b2, `data-act="coinSet" data-key="${b2.key}"`)).join('') + `</div>` +
-      `<h3 class="pick-head">${tr('내가 만든 세트', 'My sets')}</h3>` +
-      `<p class="pick-note">${tr('이름을 직접 정한 세트로 동전 대결을 할 수 있어요 · 이 휴대폰(브라우저)에만 저장돼요', 'Play Coin Battle with sets you name yourself · saved only on this device')}</p>` +
+      `<h3 class="pick-head">${tr('내가 만든 선택세트', 'My sets')}</h3>` +
+      `<p class="pick-note">${tr('이름을 직접 정한 선택세트로 동전 대결을 할 수 있어요 · 이 휴대폰(브라우저)에만 저장돼요', 'Play Coin Battle with sets you name yourself · saved only on this device')}</p>` +
       `<div class="set-list">` + custom.sets.map(st => setBtn(userSetOf(st), `data-act="setEdit" data-set="${st.id}"`)).join('') +
-      `<button type="button" class="btn primary wide" data-act="setNew">${tr('＋ 새 세트 만들기', '＋ New set')}</button></div>`;
+      `<button type="button" class="btn primary wide" data-act="setNew">${tr('＋ 새 선택세트 만들기', '＋ New set')}</button></div>`;
   }
   // 사진: 가운데를 정사각형으로 잘라 192px JPEG로 줄인다 (기기에만 저장)
   function photoToDataUrl(file) {
@@ -4658,10 +4672,10 @@
       pc ? '스페이스바를 누르고 있거나, 휴대폰을 마우스로 잡고 흔드세요.' : '휴대폰을 뒤집어 들고 마음껏 흔드세요. 동전이 부딪치며 화면 밖으로 나갔다 들어와요.',
       '흔드는 동안 배경 음악이 나와요. 설정에서 끌 수 있어요.',
       '타로 운세: 동전 78개에 타로 카드 78장이 하나씩 숨어 있어요. 흔들 필요 없이, 동전이 다 떨어지면 바로 동전을 눌러 고르세요. 고른 동전이 가운데로 와서 깜빡이고, 한 번 더 누르면 깨지면서 카드가 나와요. 다른 동전을 누르면 바꿀 수 있어요. 3장 보기는 과거, 현재, 미래 차례로 골라요. 정방향·역방향과 행운 지수는 무작위로 정해져요.',
-      '앞면/뒷면: 큰 동전 하나를 터치하거나 흔들어 던져요. 앞면(기본 코인 그림)이 나올지 뒷면(별)이 나올지 반반이에요. 둘 중 하나를 정할 때 써요.',
-      '잔돈 맞추기 (3인용): 세 사람이 1, 2, 3번을 나눠 가져요. 남은 동전 수를 3으로 나눈 나머지가 1이면 1번, 2면 2번, 나누어떨어지면 3번이 이겨요.',
-      '동전 대결 (최대 12인용): 12지신, 인물, 음식, 색깔, 내가 만든 세트에서 코인을 2~12개 골라요. 여러 세트를 섞어 골라도 돼요. 모두 같은 개수씩 섞여 있고, 화면에 가장 많이 남은 코인이 이겨요. 둘 이상이 같으면 공동 우승이고, 결승전을 할 수 있어요. 메뉴나 할 일을 정할 때 써 보세요.',
-      '내가 만든 세트: 설정 › 내 코인에서 새 세트를 만들고 이름을 정해요. 다른 세트의 코인을 가져와 이름을 바꾸거나, 아이콘·이모지·글자·사진으로 새 코인을 만들 수 있어요. 코인 수 제한은 없고, 이 휴대폰(브라우저)에만 저장돼요.',
+      '동전 던지기 (2항 선택운): 큰 동전 하나를 클릭해서 던져요. 앞면(기본 코인 그림)이 나올지 뒷면(별)이 나올지 반반이에요. 둘 중 하나를 정할 때 써요.',
+      '잔돈 맞추기 (3항 선택운): 세 사람이 1, 2, 3번을 나눠 가져요. 남은 동전 수를 3으로 나눈 나머지가 1이면 1번, 2면 2번, 나누어떨어지면 3번이 이겨요.',
+      '동전 대결 (다항 선택운): 12지신, 인물, 음식, 내가 만든 선택세트에서 코인을 2~12개 골라요. 여러 선택세트를 섞어 골라도 돼요. 모두 같은 개수씩 섞여 있고, 화면에 가장 많이 남은 코인이 이겨요. 둘 이상이 같으면 공동 우승이고, 결승전을 할 수 있어요. 메뉴나 할 일을 정할 때 써 보세요.',
+      '내가 만든 선택세트: 설정 › 내 코인에서 새 선택세트를 만들고 이름을 정해요. 다른 선택세트의 코인을 가져와 이름을 바꾸거나, 아이콘·이모지·글자·사진으로 새 코인을 만들 수 있어요. 코인 수 제한은 없고, 이 휴대폰(브라우저)에만 저장돼요.',
       '짝 맞추기 (1~4인용): 단계를 골라요. 1단계 6짝, 2단계 8짝처럼 단계마다 2짝씩 늘어요. 처음 3초 동안 동전 앞면을 기억하세요. 동전이 모두 뒤집히면 휴대폰을 흔들거나 화면을 눌러 자리를 섞어요. 멈춘 뒤 두 개씩 눌러 뒤집고, 같은 짝이면 사라져요. 동전을 끌어 옮길 수도 있어요. 다 맞히면 오른쪽 위 다음 단계 버튼으로 넘어가요. 혼자 하면 뒤집은 횟수와 시간이 기록되고, 여럿이 할 때는 맞히면 한 번 더 하며 가장 많이 맞힌 사람이 이겨요.',
       '숨은 코인 찾기: 단계를 골라요. 1단계는 1개, 5단계는 5개를 찾아요. 동전이 쏟아지면 찾을 코인이 가운데에 크게 나왔다가 왼쪽 위로 줄어들고, 다른 동전 밑에 숨어요. 동전을 밀어 치우며 찾아서 누르세요. 시간은 언제나 60초이고, 다 찾으면 오른쪽 위 다음 단계 버튼으로 넘어가요.',
       '대기 시간(기본 2초) 동안 흔들지 않으면 동전이 멈춰요.' + (pc ? '' : ' 멈출 때 진동이 울려요.'),
@@ -4675,9 +4689,9 @@
       pc ? 'Hold the space bar, or grab the phone with the mouse and shake it.' : 'Turn your phone over and shake it as hard as you like. Coins collide and slide off and back onto the screen.',
       'Music plays while you shake. You can turn it off in Settings.',
       'Tarot Fortune: each of the 78 coins hides one of the 78 tarot cards. No shaking: once the coins land, tap one to pick it. It moves to the center and blinks; tap it again to break it open and see your card, or tap another coin to switch. With three cards you pick your past, present and future in turn. Upright or reversed, and your luck, are decided at random.',
-      'Heads or Tails: tap or shake to toss one big coin. Heads (your default coin) or tails (the star), 50/50. Use it to pick between two choices.',
-      'Make Change (3 players): players take numbers 1, 2 and 3. Divide the coins left by 3: remainder 1 means player 1 wins, 2 means player 2, and no remainder means player 3.',
-      'Coin Battle (up to 12 players): pick 2 to 12 coins from Zodiac, Characters, Food, Colors or your own sets. You can mix sets. Everyone gets the same number of coins, and the coin with the most left on screen wins. If two or more tie, you can play a final. Handy for picking a menu or deciding who does what.',
+      'Coin Toss (2-way pick): click to toss one big coin. Heads (your default coin) or tails (the star), 50/50. Use it to pick between two choices.',
+      'Make Change (3-way pick): players take numbers 1, 2 and 3. Divide the coins left by 3: remainder 1 means player 1 wins, 2 means player 2, and no remainder means player 3.',
+      'Coin Battle (multi-way pick): pick 2 to 12 coins from Zodiac, Characters, Food or your own sets. You can mix sets. Everyone gets the same number of coins, and the coin with the most left on screen wins. If two or more tie, you can play a final. Handy for picking a menu or deciding who does what.',
       'My sets: in Settings › My coins, make a new set and name it. Add coins from other sets and rename them, or make new coins from icons, emoji, text or photos. There is no limit, and everything is saved only on this device (browser).',
       'Memory Match (1–4 players): pick a stage. Stage 1 has 6 pairs, stage 2 has 8, and each stage adds 2 more. Remember the coin faces for 3 seconds. When they all flip over, shake the phone or tap the screen to mix them up. Then flip two at a time; matching pairs disappear. You can drag coins around too. Clear a stage and use the Next button at the top right. Solo play records your tries and time; with friends, a match gives you another turn and the most pairs wins.',
       'Find the Hidden Coin: pick a stage. Stage 1 hides 1 coin, stage 5 hides 5. When the coins pour down, the coins to find are shown big in the middle, then shrink to the top left and get buried. Push coins aside and tap each one when you find it. You always have 60 seconds; clear a stage and use the Next button at the top right.',
@@ -4694,7 +4708,7 @@
   // 언어 바꾸기: data-en이 있는 글씨는 영어/한국어를 바꿔 끼우고, 화면마다 다시 그린다
   function applyLang() {
     document.documentElement.lang = settings.lang;
-    document.title = tr('코인 셰이크', 'Coin Shake');
+    document.title = tr('코인 오라클', 'Coin Oracle');
     document.querySelectorAll('[data-en]').forEach(el => {
       if (el.dataset.ko === undefined) el.dataset.ko = el.innerHTML;
       el.innerHTML = settings.lang === 'ko' ? el.dataset.ko : el.dataset.en;
@@ -4749,7 +4763,7 @@
     else if (act === 'coinShop') { coinView = null; showPanel('coin'); refreshCoinShop(); }
     else if (['coinSet', 'coinSetBack', 'setNew', 'setEdit', 'coinEditBack', 'setDel', 'coinEdit', 'coinDel', 'coinAdd', 'addTab', 'addFrom', 'addIcon', 'addEmoji'].includes(act)) coinShopAct(act, btn);
     else if (act === 'pickBg') { settings.bg = btn.dataset.bg; saveSettings(); bgCanvas = makeBackground(); refreshBgShop(); }
-    else if (act === 'pickCoin') {   // 기본 코인이든 세트 코인이든 누른 코인을 앞면/뒷면·잔돈 맞추기에 씀
+    else if (act === 'pickCoin') {   // 기본 코인이든 세트 코인이든 누른 코인을 동전 던지기·잔돈 맞추기에 씀
       const raw = btn.dataset.coin, c = COIN_SKINS.find(x => x.key === raw);
       if (c) { if ((settings.rounds || 0) < c.unlock) return; settings.coin = c.key; }
       else settings.coin = /^\d+$/.test(raw) ? Number(raw) : raw;

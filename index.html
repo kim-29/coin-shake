@@ -7,8 +7,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="Coin Shake">
-  <title>Coin Shake</title>
+  <meta name="apple-mobile-web-app-title" content="Coin Oracle">
+  <title>Coin Oracle</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
@@ -41,11 +41,11 @@
       <section id="titlePanel" class="panel">
         <div class="logo">
           <div class="logoCoin">$</div>
-          <h1 data-en="Coin Shake">코인 셰이크</h1>
-          <p data-en="Shake, stop, and count">흔들고, 멈추고, 세어 보세요</p>
+          <h1 data-en="Coin Oracle">코인 오라클</h1>
+          <p data-en="Check your luck and your choice">당신의 운과 선택을 확인하세요</p>
         </div>
         <div class="buttons">
-          <button type="button" class="btn primary" data-act="start" data-en="Start game">게임 시작하기</button>
+          <button type="button" class="btn primary" data-act="start" data-en="Start">시작하기</button>
           <button type="button" class="btn" data-act="settings" data-en="Settings">설정</button>
           <button type="button" class="btn" data-act="help" data-en="Help">도움말</button>
         </div>
@@ -55,13 +55,11 @@
         <h2 data-en="Choose a game">게임 선택</h2>
         <div class="buttons">
           <button type="button" class="btn mode" data-act="mode" data-mode="3" data-en="<b>Tarot Fortune</b><small>Pick a coin and read today's fortune from its tarot card</small>"><b>타로 운세</b><small>동전을 골라 그 안의 타로 카드로 오늘의 운세 보기</small></button>
-          <button type="button" class="btn mode" data-act="mode" data-mode="1" data-en="<b>Low-High (2 players)</b><small>More than half the coins left means HIGH, fewer means LOW</small>"><b>로우-하이 (2인용)</b><small>남은 동전이 절반보다 많으면 HIGH, 적으면 LOW</small></button>
-          <button type="button" class="btn mode" data-act="mode" data-mode="0" data-en="<b>Make Change (3 players)</b><small>The remainder of the coins left ÷ 3 picks the winner: 1, 2 or 3</small>"><b>잔돈 맞추기 (3인용)</b><small>남은 동전 수를 3으로 나눈 나머지로 1·2·3번 중 승자</small></button>
-          <button type="button" class="btn mode" data-act="mode" data-mode="2" data-en="<b>Coin Battle (up to 12 players)</b><small>Whoever has the most coins left on screen wins</small>"><b>동전 대결 (최대 12인용)</b><small>자기 코인이 화면에 가장 많이 남으면 승리</small></button>
+          <button type="button" class="btn mode" data-act="mode" data-mode="1" data-en="<b>Coin Toss (2-way pick)</b><small>Toss one coin to pick between two</small>"><b>동전 던지기 (2항 선택운)</b><small>동전 하나를 던져 둘 중 하나를 정해요</small></button>
+          <button type="button" class="btn mode" data-act="mode" data-mode="0" data-en="<b>Make Change (3-way pick)</b><small>The remainder of the coins left ÷ 3 picks the winner: 1, 2 or 3</small>"><b>잔돈 맞추기 (3항 선택운)</b><small>남은 동전 수를 3으로 나눈 나머지로 1·2·3번 중 승자</small></button>
+          <button type="button" class="btn mode" data-act="mode" data-mode="2" data-en="<b>Coin Battle (multi-way pick)</b><small>Whoever has the most coins left on screen wins</small>"><b>동전 대결 (다항 선택운)</b><small>자기 코인이 화면에 가장 많이 남으면 승리</small></button>
           <button type="button" class="btn mode" data-act="mode" data-mode="4" data-en="<b>Memory Match (1–4 players)</b><small>Remember the coins, shake to mix, then find the pairs</small>"><b>짝 맞추기 (1~4인용)</b><small>동전을 기억하고, 흔들어 섞은 뒤 같은 짝 찾기</small></button>
-          <button type="button" class="btn mode" data-act="mode" data-mode="5" data-en="<b>Coin Flick (1–4 players)</b><small>Pull back and flick your coin onto the target</small>"><b>동전 튕기기 (1~4인용)</b><small>동전을 끌었다 놓아 과녁에 넣기</small></button>
           <button type="button" class="btn mode" data-act="mode" data-mode="6" data-en="<b>Find the Hidden Coin</b><small>Dig one buried coin out of the pile</small>"><b>숨은 코인 찾기</b><small>동전 더미 밑에 숨은 코인 하나를 찾기</small></button>
-          <button type="button" class="btn mode" data-act="mode" data-mode="7" data-en="<b>Coin Drop</b><small>Line up 3 matching Zodiac coins to pop them · portrait only</small>"><b>코인 떨구기</b><small>떨어지는 12지신 동전을 3개씩 이어 터뜨리기 · 세로 화면 전용</small></button>
         </div>
         <button type="button" class="btn" data-act="back" data-en="Back">돌아가기</button>
       </section>
@@ -94,7 +92,7 @@
           <div class="row"><span data-en="Players">몇 명?</span><span class="lang-sw"><button type="button" class="toggle" data-act="memPlayers" data-v="1" data-en="1">1명</button><button type="button" class="toggle" data-act="memPlayers" data-v="2" data-en="2">2명</button><button type="button" class="toggle" data-act="memPlayers" data-v="3" data-en="3">3명</button><button type="button" class="toggle" data-act="memPlayers" data-v="4" data-en="4">4명</button></span></div>
         </div>
         <p id="memLock" class="zod-count" hidden></p>
-        <p class="zod-tip" data-en="Set coins (Zodiac, Character) are mixed in. Pairs you find disappear; with friends, a match gives you another turn.">세트 코인(12지신, 인물 코인)이 섞여 나와요. 찾은 짝은 사라지고, 여럿이 할 때는 맞히면 한 번 더 해요.</p>
+        <p class="zod-tip" data-en="Set coins (Zodiac, Character) are mixed in. Pairs you find disappear; with friends, a match gives you another turn.">선택세트 코인(12지신, 인물 코인)이 섞여 나와요. 찾은 짝은 사라지고, 여럿이 할 때는 맞히면 한 번 더 해요.</p>
         <div class="zod-row">
           <button type="button" class="btn primary" data-act="memGo" data-en="Start game">게임 시작하기</button>
           <button type="button" class="btn" data-act="toMode" data-en="Back">돌아가기</button>
@@ -138,7 +136,7 @@
           <div class="row slider">
             <div class="sl-head"><span data-en="Number of coins">동전 개수</span><b class="sl-val" id="coinsVal">20</b></div>
             <input type="range" id="coinsInput" min="10" max="30" step="1" value="20" aria-label="coins">
-            <small data-en="10 to 30 · default 20 · Low-High and Make Change">10개부터 30개까지 · 기본값 20개 · 로우-하이와 잔돈 맞추기</small>
+            <small data-en="10 to 30 · default 20 · Make Change">10개부터 30개까지 · 기본값 20개 · 잔돈 맞추기</small>
           </div>
           <div id="physRows"></div>
           <button type="button" class="btn small" data-act="resetPhys" data-en="Reset physics to defaults">물리 옵션 기본값으로</button>
@@ -155,6 +153,7 @@
       <section id="coinPanel" class="panel" hidden>
         <h2 data-en="My coins">내 코인</h2>
         <p id="coinTip" class="zod-tip"></p>
+        <div id="coinHead" class="pick-grid coins coin-head"></div>
         <div class="rows scroll"><div id="coinGrid" class="pick-grid coins"></div></div>
         <button type="button" class="btn" data-act="settings" data-en="Back to settings">설정으로 돌아가기</button>
       </section>
