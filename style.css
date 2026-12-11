@@ -562,3 +562,79 @@ html, body {
 /* '처음 화면' 버튼이 보이는 동안은 메뉴 버튼을 숨김 (같은 일을 하는 버튼이 둘 생기지 않게) */
 #hud:has(#endBar:not([hidden])) #menuBtn,
 #hud:has(#fortune:not([hidden])) #menuBtn { display: none; }
+
+/* 타로 풀이·끝난 뒤 버튼: 누르면 바로 반응 (두 번 눌러 확대 기다림 없음), 풀이 글은 손가락으로 위아래 스크롤 */
+#fortune .btn, #endBar .btn, #result .final-btn { touch-action: manipulation; }
+.fc-scroll { touch-action: pan-y; -webkit-overflow-scrolling: touch; }
+
+/* ───── 가로 화면 (휴대폰을 눕혔을 때) ─────
+   글자 단위(--u)는 화면 높이 기준이라 세로 화면과 같은 크기. 세로로 쌓던 것을 옆으로 펼쳐 높이를 아낀다 */
+#hud.land .panel { max-width: calc(var(--u) * 175); gap: calc(var(--u) * 3.5); }
+#hud.land #menu { padding-top: calc(env(safe-area-inset-top, 0px) + var(--u) * 4); padding-bottom: calc(env(safe-area-inset-bottom, 0px) + var(--u) * 4);
+  padding-left: calc(env(safe-area-inset-left, 0px) + var(--u) * 6); padding-right: calc(env(safe-area-inset-right, 0px) + var(--u) * 6); }
+/* 첫 화면: 로고 아래 버튼 세 개를 한 줄로 */
+#hud.land .logo { margin-bottom: calc(var(--u) * 4); }
+#hud.land .logoCoin { width: calc(var(--u) * 26); height: calc(var(--u) * 26); font-size: calc(var(--u) * 16); margin-bottom: calc(var(--u) * 3); }
+#hud.land .logo h1 { font-size: calc(var(--u) * 11); }
+#hud.land #titlePanel .buttons { flex-direction: row; gap: calc(var(--u) * 3); }
+#hud.land #titlePanel .btn { flex: 1; font-size: calc(var(--u) * 5.6); padding: calc(var(--u) * 4.4) 0; }
+/* 게임 선택: 두 칸, '돌아가기'는 마지막 칸 */
+#hud.land #modePanel { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2.2) calc(var(--u) * 3); align-content: center; }
+#hud.land #modePanel[hidden] { display: none; }
+#hud.land #modePanel h2 { grid-column: 1 / -1; text-align: center; font-size: calc(var(--u) * 6.5); }
+#hud.land #modePanel .buttons { display: contents; }
+#hud.land #modePanel .btn.mode { padding: calc(var(--u) * 2.6) calc(var(--u) * 3); justify-content: center; }
+#hud.land #modePanel .btn.mode b { font-size: calc(var(--u) * 5.2); }
+#hud.land #modePanel .btn.mode small { font-size: calc(var(--u) * 3.3); }
+#hud.land #modePanel > .btn { border-radius: calc(var(--u) * 5); font-size: calc(var(--u) * 5.2); }
+/* 몇 장 볼까요: 두 버튼을 나란히 */
+#hud.land #spreadPanel .buttons { flex-direction: row; gap: calc(var(--u) * 3); }
+#hud.land #spreadPanel .btn.mode { flex: 1; padding: calc(var(--u) * 5) calc(var(--u) * 3); }
+#hud.land #spreadPanel .btn.mode b { font-size: calc(var(--u) * 5.4); }
+#hud.land #spreadPanel .btn.mode small { font-size: calc(var(--u) * 3.6); }
+/* 동전 고르기: 12개를 한 줄로 */
+#hud.land .zod-grid { grid-template-columns: repeat(12, 1fr); gap: calc(var(--u) * 2) calc(var(--u) * 1.5); margin-bottom: calc(var(--u) * 1); width: 100%; }
+#hud.land .zod i { width: 100%; max-width: calc(var(--u) * 16); height: auto; aspect-ratio: 1; }
+#hud.land .zod-tip { margin-bottom: 0; }
+#hud.land #zodiacPanel, #hud.land #memoPanel { gap: calc(var(--u) * 2.5); }
+/* 그림 고르기 칸: 다섯 칸 */
+#hud.land .pick-grid { grid-template-columns: repeat(5, 1fr); }
+/* 결과 글씨는 위쪽에, 끝난 뒤 버튼은 가운데에 알맞은 너비로 */
+#hud.land #result { top: 7%; }
+#hud.land #endBar { left: 50%; right: auto; width: min(92%, calc(var(--u) * 165)); transform: translateX(-50%); }
+#hud.land #endBar .btn, #hud.land .fc-btns .btn { font-size: calc(var(--u) * 5.2); padding: calc(var(--u) * 3.6) 0; }
+/* 타로 1장·3장 풀이: 왼쪽은 카드 그림 전체, 오른쪽은 글과 버튼 */
+#hud.land #fortune.art-bg { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr auto;
+  padding: 0 calc(env(safe-area-inset-right, 0px) + var(--u) * 4) 0 0; column-gap: calc(var(--u) * 4);
+  background: radial-gradient(ellipse at 70% 40%, #2a1a63, #0e0828 75%); }
+#hud.land #fortune[hidden] { display: none; }
+#hud.land #fortune.art-bg > .fc-bg { position: relative; inset: auto; grid-column: 1; grid-row: 1 / -1; height: 100%; aspect-ratio: 2 / 3;
+  box-shadow: calc(var(--u) * 1) 0 calc(var(--u) * 5) rgba(0, 0, 0, 0.6); }
+#hud.land #fortune.art-bg > .fc-pos { grid-column: 2; grid-row: 1; padding-top: calc(env(safe-area-inset-top, 0px) + var(--u) * 3); }
+#hud.land #fortune.art-bg > .fc-scroll { grid-column: 2; grid-row: 2; }
+#hud.land #fortune.art-bg > .fc-btns { grid-column: 2; grid-row: 3; margin: calc(var(--u) * 2) 0 calc(env(safe-area-inset-bottom, 0px) + var(--u) * 3); }
+#hud.land #fortune.art-bg .fc-text { padding-top: calc(var(--u) * 3); }
+/* 전체 풀이: 작은 카드 세 장이 화면 높이를 넘지 않게 */
+#hud.land #fortune.full { padding-left: calc(env(safe-area-inset-left, 0px) + var(--u) * 6); padding-right: calc(env(safe-area-inset-right, 0px) + var(--u) * 6); }
+#hud.land #fortune.full .sum-card { max-width: calc(var(--u) * 24); }
+#hud.land #fortune.full .fc-btns, #hud.land #fortune.art-bg .fc-btns { justify-content: center; }
+#hud.land #fortune .fc-btns { width: 100%; max-width: calc(var(--u) * 165); align-self: center; justify-self: center; }
+
+/* 타로 풀이 글씨 2배 (1장·3장 풀이, 전체 풀이) */
+#fortune.art-bg .fc-pos, #fortune.full .fc-pos { font-size: calc(var(--u) * 10); }
+#fortune.art-bg .fc-pos small, #fortune.full .fc-pos small { font-size: calc(var(--u) * 6.4); }
+#fortune.art-bg .fc-name b { font-size: calc(var(--u) * 15); }
+#fortune.art-bg .fc-name small { font-size: calc(var(--u) * 6.8); }
+#fortune.art-bg .fc-pic { font-size: calc(var(--u) * 6.8); }
+#fortune.art-bg .fc-luck span, #fortune.full .fc-luck span { font-size: calc(var(--u) * 6); }
+#fortune.art-bg .fc-luck b, #fortune.full .fc-luck b { font-size: calc(var(--u) * 12); }
+#fortune.art-bg .fc-luck small, #fortune.full .fc-luck small { font-size: calc(var(--u) * 6); }
+#fortune.art-bg .f-text { font-size: calc(var(--u) * 9.2); }
+#fortune.art-bg .f-advice, #fortune.full .f-advice { font-size: calc(var(--u) * 7.8); }
+#fortune.art-bg .f-lucky, #fortune.full .f-lucky { font-size: calc(var(--u) * 7); }
+#fortune.full .sum-pos { font-size: calc(var(--u) * 6.8); }
+#fortune.full .sum-card b { font-size: calc(var(--u) * 7.2); }
+#fortune.full .sum-card .fc-rev { font-size: calc(var(--u) * 5.2); }
+#fortune.full .sum-tip { font-size: calc(var(--u) * 6); }
+#fortune.full .sum-sec h4 { font-size: calc(var(--u) * 7.6); }
+#fortune.full .sum-sec p { font-size: calc(var(--u) * 7.4); }
