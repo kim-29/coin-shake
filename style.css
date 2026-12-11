@@ -433,10 +433,10 @@ html, body {
 #result .final-btn { pointer-events: auto; margin-top: calc(var(--u) * 1.5); width: auto; padding: calc(var(--u) * 2.4) calc(var(--u) * 7); font-size: calc(var(--u) * 4.2); }
 
 /* 스크롤 바: 휴대폰처럼 스크롤할 때만 잠깐 보이는 얇은 막대 (PC 기본 스크롤 바는 숨김) */
-.rows.scroll, .fc-scroll, #helpList { position: relative; scrollbar-width: none; cursor: grab; }
-#helpList.dragging, .rows.scroll.dragging, .fc-scroll.dragging { cursor: grabbing; user-select: none; }
+.rows.scroll, .fc-scroll, #helpList, .zod-grid { position: relative; scrollbar-width: none; cursor: grab; }
+#helpList.dragging, .rows.scroll.dragging, .fc-scroll.dragging, .zod-grid.dragging { cursor: grabbing; user-select: none; }
 .rows.scroll button, .rows.scroll input, .fc-scroll button { cursor: pointer; }
-.rows.scroll::-webkit-scrollbar, .fc-scroll::-webkit-scrollbar, #helpList::-webkit-scrollbar { display: none; }
+.rows.scroll::-webkit-scrollbar, .fc-scroll::-webkit-scrollbar, #helpList::-webkit-scrollbar, .zod-grid::-webkit-scrollbar { display: none; }
 .sb-thumb {
   position: absolute; right: 2px; width: 4px; border-radius: 2px;
   background: rgba(255, 255, 255, 0.55); pointer-events: none;
@@ -557,7 +557,7 @@ html, body {
 #fortune.full .sum-row { gap: calc(var(--u) * 2); margin-top: calc(var(--u) * 3); }
 #fortune.full .sum-card { max-width: none; }
 #fortune.full .sum-card b { font-size: calc(var(--u) * 3.6); }
-/* 새 게임(짝 맞추기·튕기기·숨은 코인) 결과: 동전 위에서도 잘 보이게 어두운 바탕 */
+/* 새 게임(짝 맞추기·숨은 코인) 결과: 동전 위에서도 잘 보이게 어두운 바탕 */
 #result.boxed { background: rgba(5, 10, 20, 0.62); border-radius: calc(var(--u) * 5); padding: calc(var(--u) * 4) calc(var(--u) * 3); }
 /* '처음 화면' 버튼이 보이는 동안은 메뉴 버튼을 숨김 (같은 일을 하는 버튼이 둘 생기지 않게) */
 #hud:has(#endBar:not([hidden])) #menuBtn,
@@ -685,3 +685,58 @@ html, body {
 .set-btn small { flex: none; }
 .btn.sub.set-back { grid-column: 1 / -1; padding: calc(var(--u) * 2) 0; }
 .pick.coin.view .zi:not(.face) { width: 76%; height: auto; aspect-ratio: 1; margin: 12%; display: block; }
+
+/* 아이콘·색깔·사진·글자 코인 (내 코인, 동전 대결 고르기, 결과) */
+/* 동(브론즈) 동전: 바깥 테두리(옆면) + 안쪽 고리 + 앞면. 크기에 따라 같이 커지도록 %로 그린다 */
+.zi.ic {
+  --face: radial-gradient(circle at 35% 30%, #f7dcc0, #d9a273 40%, #b3713d 85%, #874a1f);
+  display: inline-grid !important; place-items: center; border-radius: 50%; overflow: hidden; vertical-align: middle; box-sizing: border-box;
+  background:
+    radial-gradient(circle closest-side, transparent 0 76%, rgba(90,42,12,0.55) 76% 79%, transparent 79% 86%, #5e3214 86% 88%, #d8a06c 88% 93%, #8a4d22 93% 100%),
+    var(--face);
+  box-shadow: 0 0.06em 0.14em rgba(0,0,0,0.45);
+}
+.zi.ic img { width: 66% !important; height: 66% !important; margin: 0 !important; object-fit: contain; border-radius: 0 !important; display: block; grid-area: 1 / 1; }
+/* 아이콘 흰 테두리 (스티커처럼) */
+.zi.ic:not(.photo) img { filter: drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff) drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 1px rgba(40,18,4,0.6)); }
+.zi.ic.photo img { width: 74% !important; height: 74% !important; border-radius: 50% !important; object-fit: cover; }
+.zi.ic { font-style: normal; }
+.zi.ic.emo svg { width: 100%; height: 100%; display: block; }
+.zi.ic.emo text { fill: #5a3a08; font-weight: 800; font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", system-ui, sans-serif; }
+.pick.coin.view .zi.ic { width: 76%; height: auto; aspect-ratio: 1; margin: 12%; }
+.zi.ic.empty { width: 100%; height: 100%; background: rgba(255,255,255,0.12); color: #ffd36e; font-size: calc(var(--u) * 6); }
+.pick.coin.act { cursor: pointer; }
+.pick.coin.act:active { transform: scale(0.94); }
+.pick.coin.lib { padding: calc(var(--u) * 1); }
+.pick.coin.add { display: flex; flex-direction: column; align-items: center; justify-content: center; border-style: dashed; }
+.pick.coin.add b { font-size: calc(var(--u) * 10); color: #ffd36e; line-height: 1.2; }
+.name-row { grid-column: 1 / -1; display: flex; flex-direction: column; gap: calc(var(--u) * 1.2); font-size: calc(var(--u) * 3.4); font-weight: 700; }
+.name-row input { font: inherit; font-size: calc(var(--u) * 4.4); padding: calc(var(--u) * 2.2) calc(var(--u) * 3); border-radius: calc(var(--u) * 2.5); border: 2px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.3); color: #fff; outline: none; }
+.name-row input:focus { border-color: #ffd36e; }
+.coin-big { grid-column: 1 / -1; display: flex; justify-content: center; }
+.coin-big .zi { width: calc(var(--u) * 30); height: calc(var(--u) * 30); }
+.btn.wide { grid-column: 1 / -1; width: 100%; }
+.file-btn { cursor: pointer; text-align: center; }
+.btn.sub.set-del { grid-column: 1 / -1; margin-top: calc(var(--u) * 3); padding: calc(var(--u) * 2) 0; color: #ffb4a8; border-color: rgba(255,120,100,0.45); }
+.add-tabs { grid-column: 1 / -1; margin: 0; }
+#coinToast { position: absolute; left: 50%; bottom: calc(var(--u) * 24); transform: translateX(-50%); background: rgba(0,0,0,0.8); color: #fff; padding: calc(var(--u) * 2) calc(var(--u) * 4); border-radius: 999px; font-size: calc(var(--u) * 3.6); font-weight: 700; opacity: 0; pointer-events: none; transition: opacity 0.2s; white-space: nowrap; z-index: 5; }
+#coinToast.show { opacity: 1; }
+#coinPanel { position: relative; }
+.zod-grid { max-height: 52vh; overflow-y: auto; padding: calc(var(--u) * 1.5); touch-action: pan-y; overscroll-behavior: contain; }
+/* 내 코인 맨 위: 지금 로우-하이·잔돈 맞추기에 쓰는 코인 */
+.my-coin { grid-column: 1 / -1; display: flex; align-items: center; gap: calc(var(--u) * 3.5); padding: calc(var(--u) * 2.5) calc(var(--u) * 4); border-radius: calc(var(--u) * 4); background: rgba(255, 211, 110, 0.12); border: 2px solid rgba(255, 211, 110, 0.5); }
+.my-coin .set-ic { width: calc(var(--u) * 14); height: calc(var(--u) * 14); flex: none; display: flex; }
+.my-coin .set-ic .zi { width: 100%; height: 100%; }
+.my-coin small { display: block; font-size: calc(var(--u) * 3.2); opacity: 0.8; }
+.my-coin b { font-size: calc(var(--u) * 5); }
+.set-btn .set-ic img.zi { border-radius: 50%; }
+.btn.sub.on { border-color: #ffd36e; color: #ffd36e; }
+
+/* 코인 창: 위 메뉴는 고정, 아래 아이콘만 스크롤 */
+#coinHead { flex: none; align-self: stretch; width: 100%; box-sizing: border-box; padding: 0 calc(var(--u) * 1) 0 0; gap: calc(var(--u) * 2); }
+#coinHead:empty { display: none; }
+#coinHead .pick-head { margin-top: 0; }
+/* 선택된(또는 이미 넣은) 코인: 동전 바깥에 금색 테두리 */
+.pick.coin.on { border-color: #ffd36e; border-width: 3px; background: rgba(255, 211, 110, 0.18); }
+.pick.coin.on .zi { box-shadow: 0 0 0 calc(var(--u) * 0.9) #ffd36e, 0 0 calc(var(--u) * 3) rgba(255, 211, 110, 0.75); border-radius: 50%; }
+#coinHead .set-back { grid-column: 1 / -1; width: 100%; }
