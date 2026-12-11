@@ -4210,7 +4210,14 @@
     if (!tip) return;
     tip.hidden = !(settings.portrait && !orientLocked && !frameMode && W > H);
   }
-  document.addEventListener('fullscreenchange', () => { if (settings.portrait) applyOrientationLock(false); });
+  // 전체 화면은 브라우저가 화면을 누른 순간에만 허용한다. 처음 누를 때, 그리고 다른 창(인터넷 사진 선택 등)에 다녀와서 풀렸을 때 다음 누름에서 다시 들어간다
+  let wantFs = true;   // 휴대폰에서는 처음 화면을 누를 때부터 전체 화면 (사용자가 직접 끈 경우만 예외)
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) wantFs = true; if (settings.portrait) applyOrientationLock(false); });
+  document.addEventListener('pointerup', () => {
+    if (!wantFs || input.name !== 'motion' || document.fullscreenElement || document.webkitFullscreenElement) return;
+    const el = document.documentElement, fn = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (fn) { try { const pr = fn.call(el, { navigationUI: 'hide' }); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* 지원 안 함 */ } }
+  }, true);
 
   function requestFullscreenIfMobile() {
     if (input.name !== 'motion') return;
@@ -4221,7 +4228,7 @@
   }
 
   function toggleFullscreen() {
-    if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+    if (document.fullscreenElement) { wantFs = false; document.exitFullscreen().catch(() => {}); return; }
     const el = document.documentElement;
     if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
   }
