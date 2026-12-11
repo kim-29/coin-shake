@@ -20,6 +20,7 @@
   <div id="hud">
     <div id="top">
       <div id="topText"></div>
+      <button id="nextBtn" type="button" hidden></button>
       <button id="menuBtn" type="button" hidden aria-label="menu" data-en="☰ Menu">☰ 메뉴</button>
     </div>
     <div id="modeTag"></div>
@@ -53,13 +54,14 @@
       <section id="modePanel" class="panel" hidden>
         <h2 data-en="Choose a game">게임 선택</h2>
         <div class="buttons">
-          <button type="button" class="btn mode" data-act="mode" data-mode="3" data-en="<b>Tarot Fortune</b><small>Read today's fortune from the tarot cards on the coins left</small>"><b>타로 운세</b><small>남은 동전의 타로 카드로 오늘의 운세 보기</small></button>
+          <button type="button" class="btn mode" data-act="mode" data-mode="3" data-en="<b>Tarot Fortune</b><small>Pick a coin and read today's fortune from its tarot card</small>"><b>타로 운세</b><small>동전을 골라 그 안의 타로 카드로 오늘의 운세 보기</small></button>
           <button type="button" class="btn mode" data-act="mode" data-mode="1" data-en="<b>Low-High (2 players)</b><small>More than half the coins left means HIGH, fewer means LOW</small>"><b>로우-하이 (2인용)</b><small>남은 동전이 절반보다 많으면 HIGH, 적으면 LOW</small></button>
           <button type="button" class="btn mode" data-act="mode" data-mode="0" data-en="<b>Make Change (3 players)</b><small>The remainder of the coins left ÷ 3 picks the winner: 1, 2 or 3</small>"><b>잔돈 맞추기 (3인용)</b><small>남은 동전 수를 3으로 나눈 나머지로 1·2·3번 중 승자</small></button>
           <button type="button" class="btn mode" data-act="mode" data-mode="2" data-en="<b>Coin Battle (up to 12 players)</b><small>Whoever has the most coins left on screen wins</small>"><b>동전 대결 (최대 12인용)</b><small>자기 코인이 화면에 가장 많이 남으면 승리</small></button>
           <button type="button" class="btn mode" data-act="mode" data-mode="4" data-en="<b>Memory Match (1–4 players)</b><small>Remember the coins, shake to mix, then find the pairs</small>"><b>짝 맞추기 (1~4인용)</b><small>동전을 기억하고, 흔들어 섞은 뒤 같은 짝 찾기</small></button>
           <button type="button" class="btn mode" data-act="mode" data-mode="5" data-en="<b>Coin Flick (1–4 players)</b><small>Pull back and flick your coin onto the target</small>"><b>동전 튕기기 (1~4인용)</b><small>동전을 끌었다 놓아 과녁에 넣기</small></button>
-          <button type="button" class="btn mode" data-act="mode" data-mode="6" data-en="<b>Find the Hidden Coin</b><small>Shake to bury one coin, then dig it out of the pile</small>"><b>숨은 코인 찾기</b><small>흔들어 숨긴 코인 하나를 동전 더미 속에서 찾기</small></button>
+          <button type="button" class="btn mode" data-act="mode" data-mode="6" data-en="<b>Find the Hidden Coin</b><small>Dig one buried coin out of the pile</small>"><b>숨은 코인 찾기</b><small>동전 더미 밑에 숨은 코인 하나를 찾기</small></button>
+          <button type="button" class="btn mode" data-act="mode" data-mode="7" data-en="<b>Coin Drop</b><small>Line up 3 matching Zodiac coins to pop them · portrait only</small>"><b>코인 떨구기</b><small>떨어지는 12지신 동전을 3개씩 이어 터뜨리기 · 세로 화면 전용</small></button>
         </div>
         <button type="button" class="btn" data-act="back" data-en="Back">돌아가기</button>
       </section>
@@ -88,12 +90,25 @@
       <section id="memoPanel" class="panel" hidden>
         <h2 data-en="Memory Match">짝 맞추기</h2>
         <div class="rows">
-          <div class="row"><span data-en="Pairs">몇 짝?</span><span class="lang-sw"><button type="button" class="toggle" data-act="memPairs" data-v="6" data-en="6">6짝</button><button type="button" class="toggle" data-act="memPairs" data-v="8" data-en="8">8짝</button><button type="button" class="toggle" data-act="memPairs" data-v="12" data-en="12">12짝</button></span></div>
+          <div class="row"><span data-en="Stage">단계</span><span class="stepper"><button type="button" class="toggle" data-act="memStage" data-d="-1">−</button><b id="memStageVal"></b><button type="button" class="toggle" data-act="memStage" data-d="1">+</button></span></div>
           <div class="row"><span data-en="Players">몇 명?</span><span class="lang-sw"><button type="button" class="toggle" data-act="memPlayers" data-v="1" data-en="1">1명</button><button type="button" class="toggle" data-act="memPlayers" data-v="2" data-en="2">2명</button><button type="button" class="toggle" data-act="memPlayers" data-v="3" data-en="3">3명</button><button type="button" class="toggle" data-act="memPlayers" data-v="4" data-en="4">4명</button></span></div>
         </div>
-        <p class="zod-tip" data-en="Zodiac and Face coins are mixed in. Pairs you find disappear; with friends, a match gives you another turn.">12지신과 얼굴 코인이 섞여 나와요. 찾은 짝은 사라지고, 여럿이 할 때는 맞히면 한 번 더 해요.</p>
+        <p id="memLock" class="zod-count" hidden></p>
+        <p class="zod-tip" data-en="Set coins (Zodiac, Character) are mixed in. Pairs you find disappear; with friends, a match gives you another turn.">세트 코인(12지신, 인물 코인)이 섞여 나와요. 찾은 짝은 사라지고, 여럿이 할 때는 맞히면 한 번 더 해요.</p>
         <div class="zod-row">
           <button type="button" class="btn primary" data-act="memGo" data-en="Start game">게임 시작하기</button>
+          <button type="button" class="btn" data-act="toMode" data-en="Back">돌아가기</button>
+        </div>
+      </section>
+
+      <section id="hidePanel" class="panel" hidden>
+        <h2 data-en="Find the Hidden Coin">숨은 코인 찾기</h2>
+        <div class="rows">
+          <div class="row"><span data-en="Stage">단계</span><span class="stepper"><button type="button" class="toggle" data-act="hideStage" data-d="-1">−</button><b id="hideStageVal"></b><button type="button" class="toggle" data-act="hideStage" data-d="1">+</button></span></div>
+        </div>
+        <p class="zod-tip" data-en="Stage 1 hides 1 coin, stage 5 hides 5. You always have 60 seconds. Clear a stage to unlock the Next button.">1단계는 1개, 5단계는 5개를 찾아요. 시간은 언제나 60초예요. 다 찾으면 오른쪽 위에 다음 단계 버튼이 나와요.</p>
+        <div class="zod-row">
+          <button type="button" class="btn primary" data-act="hideGo" data-en="Start game">게임 시작하기</button>
           <button type="button" class="btn" data-act="toMode" data-en="Back">돌아가기</button>
         </div>
       </section>
@@ -106,6 +121,7 @@
           <div class="row"><span data-en="Music">배경 음악</span><button type="button" class="toggle" data-set="music"></button></div>
           <div class="row"><span data-en="Collision sparks">충돌 불꽃</span><button type="button" class="toggle" data-set="sparks"></button></div>
           <div class="row"><span data-en="Vibration">진동</span><button type="button" class="toggle" data-set="vibrate"></button></div>
+          <div class="row"><span data-en="Lock to portrait">세로 화면 고정</span><button type="button" class="toggle" data-set="portrait"></button></div>
           <div class="row" id="flipRow"><span data-en="Flip axes">축 반전</span><button type="button" class="toggle" data-set="flip"></button></div>
           <div class="sub-links">
             <button type="button" class="btn sub" data-act="coinShop"><b data-en="My coins">내 코인</b><small id="coinNow"></small></button>
@@ -150,6 +166,7 @@
       </section>
     </div>
   </div>
+  <div id="rotateTip" hidden><div><b>📱</b><span data-en="Turn your phone upright">휴대폰을 세로로 돌려 주세요</span><small data-en="Portrait lock is on in Settings">설정에서 세로 화면 고정이 켜져 있어요</small></div></div>
   <div id="pcHelp" hidden data-en="Hold the space bar to shake · You can also grab the phone with the mouse and shake it · D dev mode · F full screen">스페이스바를 누르고 있으면 흔들려요 · 휴대폰을 마우스로 잡고 흔들어도 돼요 · D 개발 모드 · F 전체 화면</div>
 
   <script src="sounds/coin-hit.js"></script>

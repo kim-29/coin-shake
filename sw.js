@@ -1,6 +1,6 @@
 // 코인 셰이크 서비스 워커: 오프라인 실행용 캐시
 // 파일을 고친 뒤 배포할 때는 VERSION 숫자를 올려 주세요.
-const VERSION = 'coinshake-v46';
+const VERSION = 'coinshake-v54';
 const FILES = [
   './',
   './index.html',

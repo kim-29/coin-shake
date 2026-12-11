@@ -71,6 +71,7 @@
     coin: document.getElementById('coinPanel'),
     spread: document.getElementById('spreadPanel'),
     memo: document.getElementById('memoPanel'),
+    hide: document.getElementById('hidePanel'),
     settings: document.getElementById('settingsPanel'),
     help: document.getElementById('helpPanel'),
   };
@@ -237,7 +238,7 @@
       window.addEventListener('blur', () => { this.held = false; this.drag = null; });
     }
     update(t, dt, enabled) {
-      const auto = this.shaker.target(dt, enabled && this.held);
+      const auto = this.shaker.target(dt, enabled && (this.held || pointerHeld));   // 휴대폰처럼 누르고 있어도 흔들림
       const tx = auto.x + (enabled && this.drag ? this.drag.x : 0);
       const ty = auto.y + (enabled && this.drag ? this.drag.y : 0);
       this.body.step({ x: tx, y: ty }, dt);
@@ -245,7 +246,7 @@
     getAcceleration() { return this.body.acc; }
     get visual() { return this.body; }
     get fallback() { return false; }
-    get hint() { return tr('스페이스바를 누르고 있거나\n휴대폰을 마우스로 잡고 흔드세요', 'Hold the space bar\nor grab the phone with the mouse and shake'); }
+    get hint() { return tr('클릭하거나 흔들어 주세요', 'Tap or shake'); }   // 안내문은 휴대폰과 똑같이 (PC 조작법은 화면 아래 줄에)
   }
 
   const FLIP_MODES = ['끔', '좌우', '상하', '좌우+상하'];
@@ -335,7 +336,7 @@
     }
 
     get hint() {
-      return this.fallback ? tr('센서를 쓸 수 없어요.\n화면을 길게 누르면 흔들려요', 'Motion sensor unavailable.\nPress and hold the screen to shake') : tr('휴대폰을 흔드세요', 'Shake your phone');
+      return this.fallback ? tr('센서를 쓸 수 없어요.\n화면을 길게 누르면 흔들려요', 'Motion sensor unavailable.\nPress and hold the screen to shake') : tr('클릭하거나 흔들어 주세요', 'Tap or shake');
     }
   }
 
@@ -443,7 +444,8 @@
     const u = (land ? Math.min(H, W * 0.62) : Math.min(W, H * 0.62)) / 100;
     hud.style.setProperty('--u', u.toFixed(2) + 'px');
     hud.style.setProperty('--zh', Math.round(H) + 'px');
-    if (typeof refreshMenuZone === 'function') refreshMenuZone();   // 화면 높이: 동전 고르기 칸 크기를 화면에 맞추는 데 씀
+    if (typeof refreshMenuZone === 'function') refreshMenuZone();
+    updateRotateTip();   // 화면 높이: 동전 고르기 칸 크기를 화면에 맞추는 데 씀
   }
 
   // ───────────────────────── 그리기 준비 ─────────────────────────
@@ -869,7 +871,7 @@
   // items(): 고를 수 있는(모은) 코인 id 목록. 12지신은 0~11, 얼굴 코인은 'pack:<id>'
   const BATTLE_SETS = [
     { key: 'zodiac', name: '12지신', en: 'Zodiac', items: () => ZODIAC.map((z, i) => i) },
-    { key: 'face', name: '얼굴 코인', en: 'Face coins', items: () => Object.keys(facePacks).map(id => 'pack:' + id) },
+    { key: 'face', name: '인물 코인', en: 'Character coins', items: () => Object.keys(facePacks).map(id => 'pack:' + id) },
   ];
   const battleSet = () => BATTLE_SETS.find(b => b.key === settings.battleSet) || BATTLE_SETS[0];
   const playerName = id => (typeof id === 'string' ? nm(packOf(id) || { name: id }) : tr(ZODIAC[id].ko, ZODIAC_EN[id]));
@@ -1243,7 +1245,10 @@
   // 동전이 많고 크면 상자가 꽉 차서 거의 움직이지 못하고 결과가 정해져 버린다.
   // 그래서 (개수 × 크기²)가 일정 값을 넘지 않도록 동전 크기를 자동으로 줄인다. (예: 20개 → 최대 ×1.84, 30개 → ×1.5)
   const SIZE_LOAD = 68;
-  function effCoinSize(n = (mode === 3 || mode === 6 ? coinTotal() / TAROT_LAYERS : mode === 5 ? 12 : coinTotal())) { return Math.min(P.coinSize, Math.sqrt(SIZE_LOAD / n)); }
+  function effCoinSize(n = (mode === 3 || mode === 6 ? coinTotal() / TAROT_LAYERS : mode === 5 ? 12 : coinTotal())) {
+    let sz = Math.min(P.coinSize, Math.sqrt(SIZE_LOAD / n));
+    return sz;
+  }
   function updateCoinRadius(force) {
     const nr = minDim / 9 * effCoinSize() * (mode === 5 ? 0.8 : 1);
     if (!force && Math.abs(nr - R) < 0.01) return;
@@ -1751,6 +1756,7 @@
   }
 
   // ───────────────────────── 상태 진행 ─────────────────────────
+  let autoShake = 0;   // 남은 '대신 흔들기' 시간(초)
   let hitCount = 0;   // 흔드는 동안 동전끼리 부딪힌 횟수 (운세의 '변화 지수')
   function startRound() {
     hitCount = 0;
@@ -1760,6 +1766,7 @@
     settle = null;
     if (state === 'stopped') { startDrop(); return; }   // 새 동전을 떨어뜨리고 다시 '시작 전' 상태로
     newFloor();
+    autoShake = 0;
     // 카운트다운 없이 바로 흔들기 (동전이 다 떨어지면 저절로 이리로 옴). 흔들기 시작 신호음과 음악
     state = 'shaking';
     lastAccel = { x: 0, y: 0 };
@@ -1818,7 +1825,11 @@
     if (state === 'ready') { updateFlyingCoins(dt); if (isNewMode()) updateNewModeReady(dt); return; }
     if (state !== 'shaking') return;
 
-    const a = input.getAcceleration();
+    let a = input.getAcceleration();
+    if (autoShake > 0) {   // 짝 맞추기: 화면을 누르면 대신 흔들어 줌 (1.5초)
+      autoShake -= dt;
+      a = { x: 20 * Math.sin(autoShake * 19), y: 16 * Math.cos(autoShake * 15) };
+    }
     const mag = Math.hypot(a.x, a.y);
     if (mag >= MOTION_THRESHOLD) { shakenOnce = true; idleTime = 0; }
     else if (shakenOnce) idleTime += dt;
@@ -1838,7 +1849,9 @@
 
   function startDrop() {
     if (mode === 5) { startFlick(); return; }
-    mem = null; hid = null; flick = null;
+    if (mode === 7) { startFall(); return; }
+    fall = null;
+    mem = null; hid = null; flick = null; nextStage = false;
     const total = coinTotal();
     updateCoinRadius();
     applyBox();
@@ -1882,12 +1895,13 @@
       c.air = true;
       c.kind = mode === 3 ? 'tarot' : mode === 2 || isNewMode() ? 'zodiac' : kinds[i];
       if (mode === 2 || isNewMode()) c.zod = kinds[i];
-      if (mode === 6) { c.layer = i === 0 ? 0 : i % TAROT_LAYERS; if (i === 0) c.target = true; }   // 찾을 코인은 맨 아래 층
+      if (mode === 4) c.layer = i % TAROT_LAYERS;   // 짝 맞추기: 층을 나눠 동전이 서로 포개질 수 있음 (치워 가며 찾기)
+      if (mode === 6) { const k = hid ? hid.targets.length : 1; c.layer = i < k ? 0 : i % TAROT_LAYERS; if (i < k) c.target = true; }   // 찾을 코인은 맨 아래 층
       if (mode === 3) { c.card = deck[i]; c.layer = i % TAROT_LAYERS; }
       c.tx = tx; c.ty = ty;
       coins.push(c);
     }
-    if (mode === 3 || mode === 6) coins.sort((a, b) => a.layer - b.layer);   // 그리는 순서: 아래 층부터
+    if (mode === 3 || mode === 4 || mode === 6) coins.sort((a, b) => a.layer - b.layer);   // 그리는 순서: 아래 층부터
     drop = { t: 0 };
     state = 'dropping';
     updateHud();
@@ -2100,17 +2114,19 @@
     const dev = devMode ? devText() : '';
     menuBtn.hidden = !(state === 'ready' || state === 'stopped' || state === 'play');
     document.getElementById('endBar').hidden = !(state === 'stopped' && !settle && mode !== 3);
+    nextBtn.hidden = !(nextStage && state === 'stopped' && (mode === 4 || mode === 6));
+    if (!nextBtn.hidden) nextBtn.textContent = tr(`다음 단계 ▶ ${(mode === 4 ? settings.memStage : settings.hideStage) + 1}단계`, `Next ▶ Stage ${(mode === 4 ? settings.memStage : settings.hideStage) + 1}`);
     modeTag.textContent = state === 'title' ? '' : modeLabel();
     if (isNewMode() && (state === 'ready' || state === 'play')) {
       newModeHud(dev);
     } else if (state === 'title' || state === 'dropping') {
       setHud(dev, '', '', '');
     } else if (state === 'ready') {
-      setHud(dev, '', input.name === 'space' ? tr('클릭하면 시작', 'Click to start') : tr('터치하면 시작', 'Tap to start'), tr('동전을 끌어서 옮길 수도 있어요', 'You can drag coins around'));
+      setHud(dev, '', tr('터치하면 시작', 'Tap to start'), tr('동전을 끌어서 옮길 수도 있어요', 'You can drag coins around'));
     } else if (state === 'countdown') {
       setHud(dev, String(Math.max(1, Math.ceil(countdownLeft))), '', '');
     } else if (state === 'shaking') {
-      setHud(dev, '', shakenOnce ? '' : input.hint, '');
+      setHud(dev, '', shakenOnce ? '' : mode === 4 ? tr('휴대폰을 클릭하거나 흔드세요', 'Tap the phone or shake it') : input.hint, '');
     } else if (state === 'stopped') {
       const pickMsg = !tarotPicking() ? '' : reveal && reveal.opened ? ''
         : reveal ? tr('가운데 동전을 누르면 깨지면서 카드가 나와요 · 다른 동전을 눌러 바꿀 수 있어요', 'Tap the center coin to break it open · or tap another coin to switch') : '';
@@ -2142,10 +2158,11 @@
     return { ox: v.pos.x * k, oy: v.pos.y * k, tilt };
   }
 
-  // 모드 1 (PC): 흔드는 동안 휴대폰을 뒤집어 화면을 못 보게 한다
+  // 모드 1 (PC): 흔드는 동안 휴대폰을 뒤집어 화면을 못 보게 하던 기능. 휴대폰과 똑같이 보이도록 우선 끔
   let phoneFlip = 0, lastRenderT = 0;
   const FLIP_TIME = 0.5;
-  const wantPhoneFlip = () => frameMode && mode === 1 && (state === 'countdown' || state === 'shaking');
+  const PHONE_FLIP_ON = false;
+  const wantPhoneFlip = () => PHONE_FLIP_ON && frameMode && mode === 1 && (state === 'countdown' || state === 'shaking');
 
   function render() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -2501,7 +2518,7 @@
   const modeTag = document.getElementById('modeTag');
 
   // 운세 모드는 타로 78장을 모두 쓴다
-  const coinTotal = () => (mode === 4 ? settings.memPairs * 2 : mode === 6 ? HIDE_N : mode === 5 ? 0 : mode === 3 ? TAROT78.length : mode === 2 ? players().length * ZODIAC_PER[players().length] : settings.coins);
+  const coinTotal = () => (mode === 4 ? settings.memPairs * 2 : mode === 6 ? HIDE_N : mode === 5 || mode === 7 ? 0 : mode === 3 ? TAROT78.length : mode === 2 ? players().length * ZODIAC_PER[players().length] : settings.coins);
   // 동전 대결에 나온 동물들 (2~12개)
   // 결승전: 공동 우승한 동물만으로 다시 하는 판 (null이면 처음 고른 동물 전체)
   let finalists = null;
@@ -2510,9 +2527,10 @@
   function modeLabel() {
     if (mode === 1) return tr('로우-하이 (2인용)', 'Low-High (2 players)');
     if (mode === 2) return finalists ? tr(`동전 대결 · 결승전 (${finalists.length}인)`, `Coin Battle · Final (${finalists.length})`) : tr(`동전 대결 (${players().length}인용)`, `Coin Battle (${players().length} players)`);
-    if (mode === 4) return tr(`짝 맞추기 · ${settings.memPairs}짝 · ${settings.memPlayers}인`, `Memory Match · ${settings.memPairs} pairs · ${settings.memPlayers}P`);
+    if (mode === 4) return tr(`짝 맞추기 · ${settings.memStage}단계 ${settings.memPairs}짝 · ${settings.memPlayers}인`, `Memory · Stage ${settings.memStage} (${settings.memPairs} pairs) · ${settings.memPlayers}P`);
     if (mode === 5) return tr(`동전 튕기기 · ${flick ? flick.n : settings.zodiac.length}인`, `Coin Flick · ${flick ? flick.n : settings.zodiac.length}P`);
-    if (mode === 6) return tr('숨은 코인 찾기', 'Find the Hidden Coin');
+    if (mode === 7) return tr('코인 떨구기', 'Coin Drop');
+    if (mode === 6) return tr(`숨은 코인 찾기 · ${settings.hideStage}단계`, `Hidden Coin · Stage ${settings.hideStage}`);
     if (mode === 3) return settings.tarotSpread === 3 ? tr('타로 운세 · 3장 (과거·현재·미래)', 'Tarot · 3 cards (past·present·future)') : tr('타로 운세 · 1장', 'Tarot · 1 card');
     return tr('잔돈 맞추기 (3인용)', 'Make Change (3 players)');
   }
@@ -2564,7 +2582,7 @@
         tone = 'win';
         if (top.length > 1) {
           title = `<i class="zrow">${top.map(playerIcon).join('')}</i>${tr('공동 우승!', 'TIE!')}`;
-          if (top.length > 2) tone = 'win long';
+          tone = top.length > 4 ? 'win long tie boxed' : 'win tie boxed';   // 공동 우승: 크게, 어두운 바탕 위에
           sub = list + `<small>${top.map(playerName).join(', ')} · ${tr(`${rank[0].n}개로 같아요`, `tied at ${rank[0].n}`)}</small>`;
           finalPending = top;
         } else {
@@ -2582,14 +2600,27 @@
 
   // ───────────────────────── 새 게임: 짝 맞추기(4) · 동전 튕기기(5) · 숨은 코인 찾기(6) ─────────────────────────
   // 세 게임 모두 12지신과 얼굴 코인을 섞어 쓴다. 상자는 화면 크기 그대로라 동전이 화면 밖으로 나가지 않는다.
-  const allCoinIds = () => ZODIAC.map((z, i) => i).concat(Object.keys(facePacks).map(id => 'pack:' + id));
+  // 새 게임에 쓰는 코인: 세트 코인 전부 (기본 코인은 쓰지 않음). 세트가 늘면 저절로 늘어남
+  const allCoinIds = () => BATTLE_SETS.flatMap(b => b.items());
   const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const fmtTime = s => { s = Math.max(0, s); const m = Math.floor(s / 60), r = s - m * 60; return m ? `${m}:${r < 10 ? '0' : ''}${r.toFixed(1)}` : r.toFixed(1) + tr('초', 's'); };
   const pName = i => tr(`${i + 1}번`, `P${i + 1}`);
   if (!settings.best || typeof settings.best !== 'object') settings.best = {};
-  settings.memPairs = [6, 8, 12].includes(settings.memPairs) ? settings.memPairs : 8;
+  // 짝 맞추기 단계: 1단계 6짝, 2단계 8짝 … 20단계 44짝 (짝 수 = 4 + 2 × 단계). 코인 종류가 모자라면 그만큼까지만
+  const MEM_STAGE_MAX = 20;
+  const memPairsOf = st => 4 + 2 * st;
+  const memMaxStage = () => Math.max(1, Math.min(MEM_STAGE_MAX, Math.floor((allCoinIds().length - 4) / 2)));
+  function setMemStage(st) {
+    settings.memStage = Math.min(MEM_STAGE_MAX, Math.max(1, Math.round(st) || 1));   // 코인이 모자란 단계도 보이기는 함 (잠김)
+    settings.memPairs = memPairsOf(settings.memStage);
+  }
   settings.memPlayers = Math.min(4, Math.max(1, Number(settings.memPlayers) || 1));
+  const HIDE_MAX_STAGE = 5;
+  settings.hideStage = Math.min(HIDE_MAX_STAGE, Math.max(1, Number(settings.hideStage) || 1));
+  const hideCount = () => settings.hideStage;   // 단계 = 찾을 코인 수
+  setMemStage(settings.memStage || (settings.memPairs ? (settings.memPairs - 4) / 2 : 1));
   const HIDE_N = 54, HIDE_LIMIT = 60, FLICK_PER = 5;
+  const HIDE_INTRO = 1.6, HIDE_SHRINK = 0.5;   // 숨은 코인: 찾을 코인을 크게 보여 주는 시간, 왼쪽 위로 줄어드는 시간(초)
   const isNewMode = () => mode >= 4;
   let mem = null;    // 짝 맞추기 { pairs, n, turn, scores, open, tries, t0, phase, peekT, wait, matched }
   let hid = null;    // 숨은 코인 찾기 { target, coin, t0, phase, found, endT }
@@ -2604,21 +2635,20 @@
       return shuffle(ids.concat(ids));
     }
     if (mode === 6) {
-      const ids = allCoinIds();
-      const target = ids[Math.floor(Math.random() * ids.length)];
-      const others = ids.filter(id => id !== target);
+      // 단계만큼 서로 다른 코인을 찾을 코인으로 (나머지 동전에는 그 코인이 섞이지 않음)
+      const targets = shuffle(allCoinIds()).slice(0, hideCount());
+      const others = allCoinIds().filter(id => !targets.includes(id));
       const list = [];
-      for (let i = 0; list.length < HIDE_N - 1; i++) list.push(others[i % others.length]);
-      hid = { target, coin: null, phase: 'ready' };
-      return [target].concat(shuffle(list));
+      for (let i = 0; list.length < HIDE_N - targets.length; i++) list.push(others[i % others.length]);
+      hid = { targets, coins: [], phase: 'ready', stage: settings.hideStage };
+      return targets.concat(shuffle(list));
     }
     return [];
   }
   // 떨어뜨리기가 끝나 '시작 전'이 되었을 때
   function newModeReady() {
-    if (mode === 4) separateCoins(40);   // 짝 맞추기: 앞면을 다 볼 수 있게 겹친 동전을 떼어 놓음
     if (mode === 4) mem = { pairs: settings.memPairs, n: settings.memPlayers, turn: 0, scores: Array(settings.memPlayers).fill(0), open: [], tries: 0, phase: 'peek', peekT: 3, wait: 0, matched: 0 };
-    if (mode === 6 && hid) { hid.coin = coins.find(c => c.target); hid.phase = 'ready'; }
+    if (mode === 6 && hid) { hid.coins = coins.filter(c => c.target); hid.found = []; hid.phase = 'ready'; }
   }
   const canStartRound = () => !(mode === 4 && mem && (mem.phase === 'peek' || coins.some(c => c.flip)));
   // 짝 맞추기: 동전 뒤집기 (0.3초 동안 옆으로 돌며 앞뒤가 바뀜)
@@ -2651,17 +2681,20 @@
   }
   // 숨은 코인 찾기: 멈춘 뒤 위층 동전 두 개가 찾을 코인 위로 미끄러져 와서 덮는다
   function buryTarget() {
-    const t = hid && hid.coin;
-    if (!t) return;
+    if (!hid || !hid.coins) return;
+    const used = new Set();
+    for (const t of hid.coins) {
     const tx = t.tx !== undefined ? t.tx : t.x, ty = t.ty !== undefined ? t.ty : t.y;
     for (const layer of [1, 2]) {
-      const near = coins.filter(c => c.layer === layer).sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))[0];
+      const near = coins.filter(c => c.layer === layer && !used.has(c)).sort((a, b) => Math.hypot(a.x - tx, a.y - ty) - Math.hypot(b.x - tx, b.y - ty))[0];
       if (!near) continue;
+      used.add(near);
       const a = Math.random() * Math.PI * 2, d = R * (0.15 + Math.random() * 0.3);
       near.sx = near.x; near.sy = near.y;
       near.tx = Math.min(Math.max(tx + Math.cos(a) * d, viewX + R), viewX + W - R);
       near.ty = Math.min(Math.max(ty + Math.sin(a) * d, viewY + R), viewY + H - R);
       const q = { x: near.tx, y: near.ty }; keepOutOfMenu(q, false); near.tx = q.x; near.ty = q.y;
+    }
     }
   }
   // 흔들기가 끝나고 동전이 자리를 잡은 뒤: 게임 진행 단계로
@@ -2669,7 +2702,7 @@
     state = 'play';
     const now = performance.now() / 1000;
     if (mode === 4) { mem.phase = 'play'; mem.t0 = now; }
-    if (mode === 6) { hid.phase = 'search'; hid.t0 = now; }
+    if (mode === 6) { hid.phase = 'intro'; hid.introT0 = now; }   // 찾을 코인을 가운데 크게 보여 준 뒤 왼쪽 위로 줄이고 시작
     updateHud();
   }
 
@@ -2763,8 +2796,231 @@
     }
     endNewMode(title, sub, 'win');
   }
+  // ───────────────────────── 코인 떨구기 (모드 7) ─────────────────────────
+  // 세로 7칸 × 12줄 판. 위에서 12지신 동전이 하나씩 떨어지고, 화면 왼쪽/오른쪽을 누르면 그쪽으로 한 칸.
+  // 같은 동전 3개 이상이 가로·세로·대각선으로 이어지면 터지고, 위 동전이 내려와 또 맞으면 연쇄.
+  // 처음부터 12지신 12종. 떨어지는 동전을 누르면 바로 내려감. 세로 화면에서만 진행.
+  const FALL_COLS = 7, FALL_ROWS = 12, FALL_POP = 0.35, FALL_GRAV = 14;
+  let fall = null;   // { grid, cur, next, score, chain, phase, popT, popCells, drops, speed, ids }
+  const fallKinds = () => 12;   // 처음부터 12지신 모두
+  const fallSpeed = () => Math.min(5, 1.1 + fall.score / 700);   // 초당 몇 줄
+  const fallPick = () => fall.ids[Math.floor(Math.random() * fallKinds())];
+  const fallPaused = () => !frameMode && W > H;   // 가로 화면이면 멈춤 (세로 전용)
+  function fallGeom() {
+    const cs = Math.min(W * 0.96 / FALL_COLS, H * 0.74 / FALL_ROWS);
+    const bw = cs * FALL_COLS, bh = cs * FALL_ROWS;
+    return { cs, bx: (W - bw) / 2, by: H * 0.2, bw, bh };
+  }
+  function startFall() {
+    updateCoinRadius();
+    applyBox();
+    stopMusic();
+    clearResult();
+    coins = [];
+    drop = null; settle = null; mem = null; hid = null; flick = null; nextStage = false;
+    const ids = BATTLE_SETS[0].items().slice();
+    for (let i = ids.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [ids[i], ids[j]] = [ids[j], ids[i]]; }
+    fall = { grid: Array.from({ length: FALL_ROWS }, () => Array(FALL_COLS).fill(null)), ids, score: 0, chain: 0, phase: 'fall', popT: 0, popCells: [], drops: [], cur: null, next: null, over: false };
+    fall.next = fallPick();
+    state = 'play';
+    fallSpawn();
+    fall.phase = 'intro';   // 가운데 안내를 보여 주고, 누르면 시작
+    updateRotateTip();
+    updateHud();
+  }
+  // 그 줄에서 동전이 멈출 자리 (맨 아래 빈칸). 꽉 차면 -1
+  const fallRest = col => { for (let r = FALL_ROWS - 1; r >= 0; r--) if (fall.grid[r][col] === null) return r; return -1; };   // 쥐는 0번이라 빈칸 비교는 꼭 === null
+  function fallSpawn() {
+    const col = Math.floor(FALL_COLS / 2);
+    if (fallRest(col) < 0) { finishFall(); return; }
+    fall.cur = { col, y: -1, id: fall.next };
+    fall.next = fallPick();
+    fall.phase = 'fall';
+    fall.chain = 0;
+  }
+  function fallHardDrop() {
+    if (!fall || fall.phase !== 'fall' || !fall.cur || fallPaused()) return;
+    fall.cur.fast = true;
+  }
+  function fallMove(d) {
+    if (!fall || fall.phase !== 'fall' || !fall.cur || fall.cur.fast || fallPaused()) return;
+    const c = fall.cur, nc = c.col + d;
+    if (nc < 0 || nc >= FALL_COLS) return;
+    // 옆 칸이 동전 아래쪽 높이까지 비어 있어야 옮길 수 있음
+    for (let row = Math.max(0, Math.floor(c.y)); row <= Math.min(FALL_ROWS - 1, Math.ceil(c.y)); row++)
+      if (fall.grid[row][nc] !== null) return;
+    c.col = nc;
+    beep(660, 0.04, 0.08);
+  }
+  // 3개 이상 이어진 칸 찾기 (가로·세로·대각선 두 방향)
+  function fallMatches() {
+    const g = fall.grid, hit = new Set();
+    const dirs = [[0, 1], [1, 0], [1, 1], [1, -1]];
+    for (let r = 0; r < FALL_ROWS; r++) for (let c = 0; c < FALL_COLS; c++) {
+      const v = g[r][c];
+      if (v === null) continue;
+      for (const [dr, dc] of dirs) {
+        const pr = r - dr, pc = c - dc;
+        if (pr >= 0 && pr < FALL_ROWS && pc >= 0 && pc < FALL_COLS && g[pr][pc] === v) continue;   // 줄의 시작에서만 셈
+        let n = 0, rr = r, cc = c;
+        while (rr >= 0 && rr < FALL_ROWS && cc >= 0 && cc < FALL_COLS && g[rr][cc] === v) { n++; rr += dr; cc += dc; }
+        if (n >= 3) for (let k = 0; k < n; k++) hit.add((r + dr * k) * FALL_COLS + (c + dc * k));
+      }
+    }
+    return [...hit].map(i => [Math.floor(i / FALL_COLS), i % FALL_COLS]);
+  }
+  function fallResolve() {
+    const m = fallMatches();
+    if (!m.length) { fallSpawn(); return; }
+    fall.chain++;
+    fall.popCells = m; fall.popT = 0; fall.phase = 'pop';
+    fall.score += m.length * 10 * fall.chain;
+    fall.maxChain = Math.max(fall.maxChain || 0, fall.chain);
+    [784, 988, 1175].slice(0, Math.min(3, fall.chain + 1)).forEach((f, i) => setTimeout(() => beep(f, 0.1, 0.14), i * 70));
+    updateHud();
+  }
+  function updateFall(dt) {
+    if (!fall || fallPaused()) return;
+    if (fall.phase === 'fall' && fall.cur) {
+      const c = fall.cur, rest = fallRest(c.col);
+      c.y += (c.fast ? 28 : fallSpeed()) * dt;
+      if (c.y >= rest) {
+        if (rest < 0) { finishFall(); return; }
+        fall.grid[rest][c.col] = c.id;
+        fall.cur = null;
+        beep(330, 0.05, 0.1);
+        fallResolve();
+      }
+    } else if (fall.phase === 'pop') {
+      fall.popT += dt;
+      if (fall.popT >= FALL_POP) {
+        for (const [r, c] of fall.popCells) fall.grid[r][c] = null;
+        fall.popCells = [];
+        // 빈칸 위 동전을 아래로 (내려오는 모습은 drops로 그림)
+        fall.drops = [];
+        for (let c = 0; c < FALL_COLS; c++) {
+          let w = FALL_ROWS - 1;
+          for (let r = FALL_ROWS - 1; r >= 0; r--) {
+            const v = fall.grid[r][c];
+            if (v === null) continue;
+            if (w !== r) { fall.grid[w][c] = v; fall.grid[r][c] = null; fall.drops.push({ r: w, c, off: w - r, v: 0 }); }
+            w--;
+          }
+        }
+        fall.phase = fall.drops.length ? 'settle' : 'check';
+      }
+    } else if (fall.phase === 'settle') {
+      let moving = false;
+      for (const d of fall.drops) {
+        if (d.off <= 0) continue;
+        d.v += FALL_GRAV * dt; d.off = Math.max(0, d.off - d.v * dt);
+        if (d.off > 0) moving = true;
+      }
+      if (!moving) { fall.drops = []; fall.phase = 'check'; }
+    }
+    if (fall.phase === 'check') fallResolve();
+  }
+  function finishFall() {
+    if (mode !== 7 || state !== 'play' || !fall || fall.over) return;
+    fall.over = true; fall.cur = null;
+    countRound();
+    const s = fall.score, key = 'fall12', best = settings.best[key];
+    const isBest = s > 0 && (best === undefined || s > best);
+    if (isBest) { settings.best[key] = s; saveSettings(); }
+    endNewMode(`${s}${tr('점', ' pts')}`,
+      tr(`최대 ${fall.maxChain || 0}연쇄`, `Best chain ×${fall.maxChain || 0}`) +
+      `<small>${isBest ? tr('🎉 최고 기록이에요!', '🎉 New best!') : best !== undefined ? tr(`최고 기록 ${best}점`, `Best ${best} pts`) : ''}</small>`, 'win');
+  }
+  function drawFall() {
+    if (mode !== 7 || !fall) return;
+    const { cs, bx, by, bw, bh } = fallGeom(), rr = cs * 0.46;
+    const now = performance.now() / 1000;
+    ctx.save();
+    // 판
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    roundRectPath(ctx, bx - cs * 0.08, by - cs * 0.08, bw + cs * 0.16, bh + cs * 0.16, cs * 0.25); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1;
+    for (let c = 1; c < FALL_COLS; c++) { ctx.beginPath(); ctx.moveTo(bx + c * cs, by); ctx.lineTo(bx + c * cs, by + bh); ctx.stroke(); }
+    // 떨어지는 줄 표시
+    if (fall.cur && fall.phase === 'fall') {
+      ctx.fillStyle = 'rgba(255,230,150,0.07)';
+      ctx.fillRect(bx + fall.cur.col * cs, by, cs, bh);
+    }
+    const coinAt = (id, x, y, r, a) => {
+      const sp = spriteOf({ zod: id, kind: 'zodiac', x: 0, y: 0, vx: 0, vy: 0, ang: 0 });
+      ctx.globalAlpha = a === undefined ? 1 : Math.max(0, a);   // 다 터진 순간(0)에 다시 보이지 않게
+      drawCoinSprite(sp, x, y, r * (sp.half / R), 0);
+      ctx.globalAlpha = 1;
+    };
+    const popping = new Set(fall.popCells.map(([r, c]) => r * FALL_COLS + c));
+    const dropOff = new Map(fall.drops.map(d => [d.r * FALL_COLS + d.c, d.off]));
+    for (let r = 0; r < FALL_ROWS; r++) for (let c = 0; c < FALL_COLS; c++) {
+      const v = fall.grid[r][c];
+      if (v === null) continue;
+      const k = r * FALL_COLS + c, x = bx + (c + 0.5) * cs, y = by + (r + 0.5 - (dropOff.get(k) || 0)) * cs;
+      if (popping.has(k)) {
+        const p = Math.min(1, fall.popT / FALL_POP);
+        ctx.fillStyle = `rgba(255,240,180,${0.6 * (1 - p)})`;
+        ctx.beginPath(); ctx.arc(x, y, rr * (1 + p * 0.8), 0, Math.PI * 2); ctx.fill();
+        coinAt(v, x, y, rr * (1 + p * 0.4), 1 - p);
+      } else coinAt(v, x, y, rr);
+    }
+    if (fall.cur) {
+      const c = fall.cur;
+      ctx.save();
+      ctx.beginPath(); ctx.rect(bx - cs, by - cs * 1.2, bw + cs * 2, bh + cs * 1.2); ctx.clip();
+      coinAt(c.id, bx + (c.col + 0.5) * cs, by + (c.y + 0.5) * cs, rr);
+      ctx.restore();
+    }
+    // 위쪽: 점수 · 다음 동전 · 종류 수
+    const fy = by - cs * 1.0, fs = Math.max(14, cs * 0.42);
+    ctx.textBaseline = 'middle';
+    ctx.font = `800 ${fs}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+    ctx.fillStyle = '#fff'; ctx.textAlign = 'left';
+    ctx.fillText(`${fall.score}${tr('점', '')}`, bx, fy);
+    ctx.font = `600 ${fs * 0.62}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    const best = settings.best.fall12;
+    if (best) ctx.fillText(tr(`최고 ${best}점`, `Best ${best}`), bx, fy + fs * 0.85);
+    ctx.textAlign = 'right';
+    ctx.fillText(tr('다음', 'Next'), bx + bw - cs * 0.95, fy);
+    if (fall.next !== null) coinAt(fall.next, bx + bw - cs * 0.4, fy, rr * 0.8);
+    if (fall.phase === 'intro') {
+      const lines = settings.lang === 'ko'
+        ? ['화면 왼쪽·오른쪽을 누르면', '그쪽으로 한 칸 옮겨요', '떨어지는 동전을 누르면 바로 내려가요', '같은 동전 3개를 가로·세로·대각선으로', '이으면 터져요']
+        : ['Tap the left or right side', 'to move one column', 'Tap the falling coin to drop it', 'Line up 3 of the same coin', 'across, down or diagonally'];
+      const lh = fs * 0.95, boxH = lh * (lines.length + 2.6), boxW = Math.min(W * 0.9, fs * 15), x0 = (W - boxW) / 2, y0 = by + bh * 0.42 - boxH / 2;
+      ctx.fillStyle = 'rgba(0,0,0,0.72)'; roundRectPath(ctx, x0, y0, boxW, boxH, fs * 0.6); ctx.fill();
+      ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
+      ctx.font = `600 ${fs * 0.7}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+      lines.forEach((t, i) => ctx.fillText(t, W / 2, y0 + lh * (i + 1)));
+      ctx.font = `800 ${fs * 0.85}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+      ctx.fillStyle = `rgba(255,211,110,${0.6 + 0.4 * Math.abs(Math.sin(now * 3))})`;
+      ctx.fillText(tr('화면을 누르면 시작해요', 'Tap to start'), W / 2, y0 + boxH - lh * 0.9);
+    }
+    if (fall.chain > 1 && fall.phase !== 'fall') {
+      ctx.textAlign = 'center'; ctx.font = `800 ${fs * 1.2}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+      ctx.fillStyle = '#ffd36e';
+      ctx.fillText(tr(`${fall.chain}연쇄!`, `${fall.chain}x chain!`), W / 2, by + bh * 0.5);
+    }
+    ctx.restore();
+  }
+
   // 게임 끝: 결과를 보여 주고 '다시 시작하기 / 처음 화면' 버튼을 띄운다
-  function endNewMode(title, sub, tone) {
+  // 단계 게임(짝 맞추기·숨은 코인)을 깨면 오른쪽 위에 '다음 단계' 버튼
+  let nextStage = false;
+  const nextBtn = document.getElementById('nextBtn');
+  nextBtn.addEventListener('pointerdown', e => e.stopPropagation());
+  nextBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!nextStage) return;
+    if (mode === 6) settings.hideStage = Math.min(HIDE_MAX_STAGE, settings.hideStage + 1);
+    if (mode === 4) setMemStage(settings.memStage + 1);
+    saveSettings();
+    startDrop();
+  });
+  function endNewMode(title, sub, tone, next) {
+    nextStage = !!next;
     state = 'stopped';
     resultFaces = true;
     resultEl.innerHTML = `<b>${title}</b><span>${sub}</span>`;
@@ -2777,9 +3033,11 @@
   // 짝 맞추기·숨은 코인 찾기 진행
   function updatePlay(dt) {
     if (mode === 5) { updateFlick(dt); return; }
+    if (mode === 7) { updateFall(dt); return; }
     updateFlipAnims(dt);
     updateFlyingCoins(dt);
     const now = performance.now() / 1000;
+    if (mode === 6 && hid.phase === 'intro' && now - hid.introT0 >= HIDE_INTRO + HIDE_SHRINK) { hid.phase = 'search'; hid.t0 = now; updateHud(); }
     if (mode === 4 && mem.wait > 0) {
       mem.wait -= dt;
       if (mem.wait <= 0) {
@@ -2798,8 +3056,9 @@
     }
     if (mode === 6 && hid.phase === 'search' && now - hid.t0 >= HIDE_LIMIT) {
       hid.phase = 'fail'; hid.endT = now;
-      coins.splice(coins.indexOf(hid.coin), 1); coins.push(hid.coin);   // 숨은 코인을 맨 위로
-      endNewMode(tr('시간 초과', 'Time up'), tr('반짝이는 곳에 숨어 있었어요', 'It was hiding where it sparkles'), 'lose');
+      for (const c of hid.coins) if (!hid.found.includes(c)) { coins.splice(coins.indexOf(c), 1); coins.push(c); }   // 못 찾은 코인을 맨 위로
+      const k = hid.coins.length;
+      endNewMode(tr('시간 초과', 'Time up'), (k > 1 ? tr(`${k}개 중 ${hid.found.length}개 찾았어요 · `, `Found ${hid.found.length} of ${k} · `) : '') + tr('반짝이는 곳에 숨어 있었어요', 'It was hiding where it sparkles'), 'lose');
     }
     updateHud();
   }
@@ -2820,7 +3079,7 @@
       title = top.length > 1 ? tr(`${top.map(r => pName(r.i)).join(', ')} 공동 우승!`, `${top.map(r => pName(r.i)).join(', ')} TIE!`) : `${pName(top[0].i)} WIN!`;
       sub = rows.map(r => tr(`${pName(r.i)} ${r.s}짝`, `${pName(r.i)} ${r.s}`)).join(' · ');
     }
-    endNewMode(title, sub, 'win');
+    endNewMode(title, sub, 'win', settings.memStage < memMaxStage());   // 다 맞히면 다음 단계로 갈 수 있음
   }
   // 누른 곳에서 맨 위에 있는 동전
   function topCoinAt(p, list = coins) {
@@ -2832,12 +3091,14 @@
   }
   function playDown(e) {
     const p = toGame(e);
+    if (mode === 7) return;   // 코인 떨구기는 손을 뗄 때: 동전을 누르면 빨리 내리기, 나머지는 누른 쪽으로 한 칸
     if (mode === 5) {
       const c = flick.cur;
       if (c && !flick.moving && Math.hypot(p.x - c.x, p.y - c.y) < R * 2.4) flick.aim = { x: p.x, y: p.y };
       return;
     }
-    if (mode === 6 && hid.phase === 'search') {
+    if ((mode === 6 && hid.phase === 'search') || (mode === 4 && mem && mem.phase === 'play')) {
+      // 숨은 코인: 동전을 밀어 치우기 / 짝 맞추기: 동전을 끌어 옮기기 (짧게 누르면 뒤집기)
       const c = topCoinAt(p);
       if (c) {
         coins.splice(coins.indexOf(c), 1); coins.push(c);
@@ -2850,6 +3111,18 @@
     if (mode === 5 && flick && flick.aim) { const p = toGame(e); flick.aim.x = p.x; flick.aim.y = p.y; }
   }
   function playUp(e, isTap, tapped) {
+    if (mode === 7) {
+      if (!fall || moved) return;
+      if (fall.phase === 'intro') { if (!fallPaused()) { fall.phase = 'fall'; updateHud(); } return; }
+      const p = toGame(e), x = p.x - viewX, y = p.y - viewY;
+      if (fall.cur) {   // 떨어지는 동전을 누르면 바로 내려감
+        const { cs, bx, by } = fallGeom();
+        const cx = bx + (fall.cur.col + 0.5) * cs, cy = by + (fall.cur.y + 0.5) * cs;
+        if (Math.abs(x - cx) < cs * 0.75 && Math.abs(y - cy) < cs * 0.9) { fallHardDrop(); return; }
+      }
+      fallMove(x < W / 2 ? -1 : 1);
+      return;
+    }
     if (mode === 5) { if (flick.aim) launchFlick(); return; }
     if (!isTap) return;
     const p = toGame(e);
@@ -2861,14 +3134,19 @@
       if (mem.open.length === 2) { mem.tries++; mem.wait = 1.0; }
       updateHud();
     }
-    if (mode === 6 && hid.phase === 'search' && tapped && tapped === hid.coin) {
+    if (mode === 6 && hid.phase === 'search' && tapped && hid.coins.includes(tapped) && !hid.found.includes(tapped)) {
+      hid.found.push(tapped);
+      spawnSparks(tapped.x, tapped.y, 0, -1, 1);
+      coins.splice(coins.indexOf(tapped), 1); coins.push(tapped);   // 찾은 코인은 맨 위로 올려 고리로 표시
+      if (hid.found.length < hid.coins.length) { [784, 1047].forEach((f, i) => setTimeout(() => beep(f, 0.12, 0.15), i * 90)); updateHud(); return; }
       hid.phase = 'found'; hid.endT = performance.now() / 1000;
       const time = hid.endT - hid.t0;
-      spawnSparks(tapped.x, tapped.y, 0, -1, 1);
-      const best = settings.best.hide, isBest = !best || time < best;
-      if (isBest) { settings.best.hide = time; saveSettings(); }
-      endNewMode(tr('찾았어요!', 'Found it!'), tr(`${fmtTime(time)} 만에 찾았어요`, `Found in ${fmtTime(time)}`) +
-        `<small>${isBest ? tr('🎉 최고 기록이에요!', '🎉 New best!') : tr(`최고 기록 ${fmtTime(best)}`, `Best ${fmtTime(best)}`)}</small>`, 'win');
+      const key = 'hide' + hid.stage, best = settings.best[key] || (hid.stage === 1 ? settings.best.hide : 0), isBest = !best || time < best;
+      if (isBest) { settings.best[key] = time; saveSettings(); }
+      const next = hid.stage < HIDE_MAX_STAGE;
+      endNewMode(tr(hid.coins.length > 1 ? '다 찾았어요!' : '찾았어요!', hid.coins.length > 1 ? 'Found them all!' : 'Found it!'),
+        tr(`${hid.stage}단계 · ${fmtTime(time)} 만에 찾았어요`, `Stage ${hid.stage} · found in ${fmtTime(time)}`) +
+        `<small>${isBest ? tr('🎉 최고 기록이에요!', '🎉 New best!') : tr(`최고 기록 ${fmtTime(best)}`, `Best ${fmtTime(best)}`)}</small>`, 'win', next);
     }
   }
 
@@ -2889,6 +3167,7 @@
       const msg = flick.moving ? '' : tr('동전을 뒤로 끌었다 놓아 튕기세요 · 선을 넘어야 해요', 'Pull the coin back and let go · it must cross the line');
       return setHud(dev, '', '', msg);
     }
+    if (mode === 7) return setHud(dev, '', '', '');   // 안내는 시작 전에 가운데에만
     if (mode === 6) return setHud(dev, '', '', tr('동전을 밀어 치우고, 찾으면 누르세요', 'Push coins aside and tap the coin when you find it'));
     return false;
   }
@@ -2923,6 +3202,7 @@
   // 그리기: 동전 위 (던질 동전과 조준선, 점수판, 찾을 코인 표시)
   function drawNewModeOver() {
     const now = performance.now() / 1000;
+    if (mode === 7) { drawFall(); return; }
     const half = coinSprite.half;
     if (mode === 5 && flick) {
       const c = flick.cur;
@@ -2982,36 +3262,62 @@
       }
       ctx.restore();
     }
-    if (mode === 6 && hid && hid.coin) {
-      const t = hid.coin;
-      if (state === 'ready') {
-        // 시작 전: 찾을 코인을 크게 보여 줌
+    if (mode === 6 && hid && hid.coins && hid.coins.length) {
+      const ts = hid.coins, k = ts.length;
+      // 왼쪽 위 표시 자리: 찾을 코인들과 남은 시간
+      const ir = minDim * 0.06, gap = ir * 2.3, bx0 = ir * 1.5, by = H * 0.15;
+      const badgeX = i => bx0 + i * gap, bh = t => ir * (spriteOf(t).half / R);
+      if (hid.phase === 'intro') {
+        // 시작: 화면을 어둡게 하고 찾을 코인들을 가운데 크게 → 왼쪽 위 자리로 줄어듦
+        const tt = now - hid.introT0, e0 = Math.max(0, Math.min(1, (tt - HIDE_INTRO) / HIDE_SHRINK));
+        const e = e0 < 0.5 ? 4 * e0 * e0 * e0 : 1 - Math.pow(-2 * e0 + 2, 3) / 2;
+        const big = Math.min(minDim * 0.24, W * 0.42 / k) * Math.min(1, 0.6 + tt * 2.5);   // 처음에 살짝 커지며 나타남
         ctx.save();
-        ctx.fillStyle = 'rgba(5,5,20,0.55)'; ctx.fillRect(0, H * 0.06, W, H * 0.3);
-        drawCoinSprite(spriteOf(t), W / 2, H * 0.17, half * 1.5, 0);
-        ctx.fillStyle = '#ffd36e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-        ctx.font = `800 ${minDim * 0.06}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
-        ctx.fillText(tr(`이 코인을 찾으세요! · ${playerName(t.zod)}`, `Find this coin! · ${playerName(t.zod)}`), W / 2, H * 0.31);
+        ctx.fillStyle = `rgba(5,5,20,${0.72 * (1 - e)})`; ctx.fillRect(0, 0, W, H);
+        ts.forEach((t, i) => {
+          const sx = W / 2 + (i - (k - 1) / 2) * big * 2.3, sy = H * 0.42;
+          const cx = sx + (badgeX(i) - sx) * e, cy = sy + (by - sy) * e, rr = big + (bh(t) - big) * e;
+          drawCoinSprite(spriteOf(t), cx, cy, rr, 0);
+        });
+        if (e0 === 0) {
+          ctx.fillStyle = '#ffd36e'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.shadowColor = '#000'; ctx.shadowBlur = 8;
+          ctx.font = `800 ${minDim * 0.075}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+          ctx.fillText(k > 1 ? tr(`이 코인 ${k}개를 찾으세요!`, `Find these ${k} coins!`) : tr('이 코인을 찾으세요!', 'Find this coin!'), W / 2, H * 0.42 + big + minDim * 0.09);
+          ctx.font = `700 ${minDim * 0.05}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
+          ctx.fillStyle = '#fff';
+          ctx.fillText(tr(`${hid.stage}단계 · `, `Stage ${hid.stage} · `) + ts.map(t => playerName(t.zod)).join(', '), W / 2, H * 0.42 + big + minDim * 0.17);
+        }
         ctx.restore();
-      } else if (state === 'play' || state === 'countdown' || state === 'shaking' || state === 'stopped') {
-        // 왼쪽 위: 찾을 코인과 남은 시간
-        const ir = minDim * 0.06, x = ir * 1.5, y = H * 0.15;
+      } else if (state === 'play' || hid.phase === 'found' || hid.phase === 'fail') {
         ctx.save();
-        ctx.fillStyle = 'rgba(0,0,0,0.45)'; roundRectPath(ctx, x - ir * 1.2, y - ir * 1.2, ir * 6.2, ir * 2.4, ir); ctx.fill();
-        drawCoinSprite(spriteOf(t), x, y, ir * (spriteOf(t).half / R), 0);
+        const w = (k - 1) * gap + ir * 6.2;
+        ctx.fillStyle = 'rgba(0,0,0,0.45)'; roundRectPath(ctx, bx0 - ir * 1.2, by - ir * 1.2, w, ir * 2.4, ir); ctx.fill();
+        ts.forEach((t, i) => {
+          const got = hid.found.includes(t);
+          ctx.globalAlpha = got ? 0.45 : 1;
+          drawCoinSprite(spriteOf(t), badgeX(i), by, bh(t), 0);
+          ctx.globalAlpha = 1;
+          if (got) {   // 찾은 코인: 초록 체크
+            ctx.strokeStyle = '#6dff8a'; ctx.lineWidth = ir * 0.28; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+            ctx.beginPath(); ctx.moveTo(badgeX(i) - ir * 0.5, by); ctx.lineTo(badgeX(i) - ir * 0.1, by + ir * 0.45); ctx.lineTo(badgeX(i) + ir * 0.6, by - ir * 0.5); ctx.stroke();
+          }
+        });
         const left = hid.phase === 'search' ? HIDE_LIMIT - (now - hid.t0) : hid.endT ? HIDE_LIMIT - (hid.endT - hid.t0) : HIDE_LIMIT;
         ctx.fillStyle = left < 10 && hid.phase === 'search' ? '#ff8a7a' : '#fff';
         ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
         ctx.font = `800 ${ir * 0.9}px system-ui, -apple-system, "Malgun Gothic", sans-serif`;
-        ctx.fillText(`⏱ ${Math.max(0, Math.ceil(left))}`, x + ir * 1.4, y);
+        ctx.fillText(`⏱ ${Math.max(0, Math.ceil(left))}`, badgeX(k - 1) + ir * 1.4, by);
         ctx.restore();
-        // 찾았거나 시간이 지나면: 숨은 코인 자리를 반짝이는 고리로
-        if (hid.phase === 'found' || hid.phase === 'fail') {
-          const tx = t.x - viewX, ty = t.y - viewY, k = 0.5 + 0.5 * Math.sin(now * 6);
+        // 찾은 코인은 고리로, 끝나면 못 찾은 코인 자리도 반짝이는 고리로
+        const pulse = 0.5 + 0.5 * Math.sin(now * 6);
+        for (const t of ts) {
+          const show = hid.found.includes(t) || hid.phase === 'fail' || hid.phase === 'found';
+          if (!show) continue;
           ctx.save();
-          ctx.strokeStyle = `rgba(255,220,120,${0.6 + 0.4 * k})`; ctx.lineWidth = Math.max(3, R * 0.15);
+          ctx.strokeStyle = `rgba(255,220,120,${0.6 + 0.4 * pulse})`; ctx.lineWidth = Math.max(3, R * 0.15);
           ctx.shadowColor = '#ffb020'; ctx.shadowBlur = R * 0.8;
-          ctx.beginPath(); ctx.arc(tx, ty, R * (1.25 + 0.15 * k), 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(t.x - viewX, t.y - viewY, R * (1.25 + 0.15 * pulse), 0, Math.PI * 2); ctx.stroke();
           ctx.restore();
         }
       }
@@ -3789,14 +4095,17 @@
           phoneDrag = { x: e.clientX, y: e.clientY };
           input.drag = { x: 0, y: 0 };
         }
-      } else {
-        pointerHeld = true;
       }
+      pointerHeld = true;   // PC도 휴대폰처럼 누르고 있는 동안 흔들림
     } else if (state === 'play') {
       playDown(e);
     } else if (tarotPicking()) {
-      // 타로: 누르면 고르기(손을 뗄 때). 동전을 끌어 밀 수는 없음
-      tapCoin = tarotCoinAt(toGame(e));   // 고르기만 (동전을 끌어 밀지는 않음)
+      // 타로: 짧게 누르면 고르기(손을 뗄 때), 끌면 동전을 옮겨 아래 동전을 꺼낼 수 있음 (가운데 동전은 끌 수 없음)
+      tapCoin = tarotCoinAt(toGame(e));
+      if (tapCoin && tapCoin !== keyCoin && !(reveal && reveal.opened)) {
+        const p = toGame(e);
+        coinDrag = { coin: tapCoin, dx: tapCoin.x - p.x, dy: tapCoin.y - p.y, samples: [{ t: downTime, x: tapCoin.x, y: tapCoin.y }] };
+      }
     } else if ((state === 'stopped' && !settle && !reveal) || state === 'ready') {
       const p = toGame(e);
       for (let i = coins.length - 1; i >= 0; i--) {
@@ -3860,6 +4169,7 @@
       if (c && !moved) selectTarotCoin(c);   // 천천히 눌러도 고름
       return;
     }
+    if (state === 'shaking' && mode === 4 && isTap && !shakenOnce && autoShake <= 0) { autoShake = 1.5; lastTapTime = 0; return; }
     if (!isTap || (wasHeld && state === 'shaking')) { lastTapTime = 0; return; }
     if (state === 'ready') { lastTapTime = 0; if (canStartRound()) startRound(); return; }   // 시작은 한 번 클릭/터치
     if (now - lastTapTime < DOUBLE_TAP_MS && Math.hypot(e.clientX - lastTapX, e.clientY - lastTapY) < 60) {
@@ -3894,12 +4204,43 @@
   });
 
   // ───────────────────────── 전체 화면 / 화면 꺼짐 방지 ─────────────────────────
+  // 세로 화면 고정 (설정). 브라우저가 화면 방향 잠금을 지원하면 잠그고(안드로이드: 전체 화면이나 홈 화면 앱일 때),
+  // 지원하지 않으면(아이폰 등) 가로로 돌렸을 때 '세로로 돌려 주세요' 안내로 막는다
+  var orientLocked = false;   // var: 화면 크기 계산(맨 처음)에서도 쓰므로
+  function applyOrientationLock(fromTap) {
+    const so = screen.orientation;
+    if (!settings.portrait) {
+      orientLocked = false;
+      if (so && so.unlock) { try { so.unlock(); } catch (e) { /* 무시 */ } }
+      updateRotateTip();
+      return;
+    }
+    const tryLock = () => {
+      if (!so || !so.lock) { updateRotateTip(); return; }
+      try {
+        so.lock('portrait').then(() => { orientLocked = true; updateRotateTip(); }).catch(() => { orientLocked = false; updateRotateTip(); });
+      } catch (e) { orientLocked = false; updateRotateTip(); }
+    };
+    // 안드로이드 브라우저는 전체 화면일 때만 잠글 수 있어서, 누른 순간이면 전체 화면을 먼저 요청
+    if (fromTap && input.name === 'motion' && !document.fullscreenElement && document.documentElement.requestFullscreen) {
+      document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(tryLock, tryLock);
+    } else tryLock();
+  }
+  function updateRotateTip() {
+    const tip = document.getElementById('rotateTip');
+    if (!tip) return;
+    const fallOn = mode === 7 && !!fall && state === 'play';   // 코인 떨구기는 세로 화면 전용
+    tip.hidden = !((settings.portrait && !orientLocked || fallOn) && !frameMode && W > H);
+    const sm = tip.querySelector('small'); if (sm) sm.hidden = fallOn && !settings.portrait;
+  }
+  document.addEventListener('fullscreenchange', () => { if (settings.portrait) applyOrientationLock(false); });
+
   function requestFullscreenIfMobile() {
     if (input.name !== 'motion') return;
     const el = document.documentElement;
     if (document.fullscreenElement || document.webkitFullscreenElement) return;
     const fn = el.requestFullscreen || el.webkitRequestFullscreen;
-    if (fn) { try { const p = fn.call(el, { navigationUI: 'hide' }); if (p && p.catch) p.catch(() => {}); } catch (e) { /* 지원 안 함 */ } }
+    if (fn) { try { const p = fn.call(el, { navigationUI: 'hide' }); if (p && p.then) p.then(() => { if (settings.portrait) applyOrientationLock(false); }, () => {}); } catch (e) { /* 지원 안 함 */ } }
   }
 
   function toggleFullscreen() {
@@ -3975,6 +4316,7 @@
     clearResult();
     state = 'title';
     coinDrag = null; settle = null; drop = null;
+    mem = null; hid = null; flick = null; fall = null; autoShake = 0; nextStage = false;   // 새 게임의 과녁·표시가 첫 화면 배경에 남지 않게
     coins = [];   // 초기 화면은 빈 바닥
     menu.hidden = false;
     showPanel('title');
@@ -4014,8 +4356,20 @@
   const pickRange = () => (mode === 5 ? [1, 4] : [2, 12]);
   // 짝 맞추기 설정 화면
   function refreshMemo() {
-    document.querySelectorAll('#memoPanel [data-act="memPairs"]').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === settings.memPairs));
+    const locked = settings.memStage > memMaxStage();
+    document.getElementById('memStageVal').textContent = (locked ? '🔒 ' : '') + tr(`${settings.memStage}단계 · ${settings.memPairs}짝`, `Stage ${settings.memStage} · ${settings.memPairs} pairs`);
+    document.querySelectorAll('#memoPanel [data-act="memStage"]').forEach(b => { b.disabled = Number(b.dataset.d) < 0 ? settings.memStage <= 1 : settings.memStage >= MEM_STAGE_MAX; });
+    const go = document.querySelector('#memoPanel [data-act="memGo"]');
+    go.disabled = locked;
+    const note = document.getElementById('memLock');
+    note.hidden = !locked;
+    note.textContent = tr(`이 단계는 코인이 ${settings.memPairs}종 필요해요. 지금 세트 코인은 ${allCoinIds().length}종이라 ${memMaxStage()}단계까지 할 수 있어요.`,
+      `This stage needs ${settings.memPairs} kinds of coins. You have ${allCoinIds().length} set coins, enough for stage ${memMaxStage()}.`);
     document.querySelectorAll('#memoPanel [data-act="memPlayers"]').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === settings.memPlayers));
+  }
+  function refreshHide() {
+    document.getElementById('hideStageVal').textContent = tr(`${settings.hideStage}단계 · ${settings.hideStage}개`, `Stage ${settings.hideStage} · ${settings.hideStage} coin${settings.hideStage > 1 ? 's' : ''}`);
+    document.querySelectorAll('#hidePanel [data-act="hideStage"]').forEach(b => { b.disabled = Number(b.dataset.d) < 0 ? settings.hideStage <= 1 : settings.hideStage >= HIDE_MAX_STAGE; });
   }
   function enterGame() {
     initAudio();
@@ -4081,23 +4435,39 @@
     return coinThumbs[key];
   }
   // 모은 얼굴 코인 (동전 대결 전용이라 여기서는 구경만)
-  function faceCollection() {
-    const ids = Object.keys(facePacks);
-    if (!ids.length) return '';
-    return `<h3 class="pick-head">${tr('얼굴 코인 · 동전 대결 전용', 'Face coins · Coin Battle only')}</h3>` + ids.map(id =>
-      `<div class="pick coin view">${liveFaceIcon(id, nm(facePacks[id]))}<span>${nm(facePacks[id])}</span></div>`).join('');
-  }
+  // 내 코인: 기본 코인(고르기) / 세트 코인(세트 버튼을 눌러 안의 코인 구경)
+  let coinView = null;   // null = 목록, 아니면 보고 있는 세트 key
   function refreshCoinShop() {
     const n = settings.rounds || 0;
-    const next = COIN_SKINS.find(c => c.unlock > n);
-    document.getElementById('coinTip').innerHTML = tr('고른 코인은 로우-하이와 잔돈 맞추기에서 써요', 'Your coin is used in Low-High and Make Change') +
-      (next ? tr(`<br>${next.unlock - n}판 더 하면 새 코인이 열려요`, `<br>Play ${next.unlock - n} more rounds to unlock a new coin`) : '');
+    const grid = document.getElementById('coinGrid'), tip = document.getElementById('coinTip');
     requestAnimationFrame(startFaceIcons);
-    document.getElementById('coinGrid').innerHTML = COIN_SKINS.map(c => {
-      const open = n >= c.unlock;
-      return `<button type="button" class="pick coin${c.key === skinKey() ? ' on' : ''}${open ? '' : ' locked'}" data-act="pickCoin" data-coin="${c.key}"${open ? '' : ' disabled'}>` +
-        `<img src="${coinThumb(c.key)}" alt=""><span>${open ? nm(c) : `🔒 ${c.unlock}${tr('판', ' rounds')}`}</span></button>`;
-    }).join('') + faceCollection();
+    const set = coinView && BATTLE_SETS.find(b => b.key === coinView);
+    if (set) {
+      const items = set.items();
+      tip.innerHTML = tr(`${nm(set)} · ${items.length}개<br>동전 대결, 짝 맞추기, 동전 튕기기, 숨은 코인 찾기에서 써요`, `${nm(set)} · ${items.length} coins<br>Used in Coin Battle, Memory Match, Coin Flick and Hidden Coin`);
+      grid.innerHTML = `<button type="button" class="btn sub set-back" data-act="coinSetBack"><b>${tr('← 내 코인', '← My coins')}</b></button>` +
+        items.map(id => {
+          const icon = typeof id === 'string' ? liveFaceIcon(id.slice(5), playerName(id)) : playerIcon(id);
+          return `<div class="pick coin view">${icon}<span>${playerName(id)}</span></div>`;
+        }).join('');
+      return;
+    }
+    const next = COIN_SKINS.find(c => c.unlock > n);
+    tip.innerHTML = '';
+    grid.innerHTML = `<h3 class="pick-head">${tr('기본 코인', 'Basic coins')}</h3>` +
+      `<p class="pick-note">${tr('고른 코인은 로우-하이와 잔돈 맞추기에서 써요', 'Your coin is used in Low-High and Make Change')}${next ? tr(` · ${next.unlock - n}판 더 하면 새 코인이 열려요`, ` · Play ${next.unlock - n} more rounds to unlock a new coin`) : ''}</p>` +
+      COIN_SKINS.map(c => {
+        const open = n >= c.unlock;
+        return `<button type="button" class="pick coin${c.key === skinKey() ? ' on' : ''}${open ? '' : ' locked'}" data-act="pickCoin" data-coin="${c.key}"${open ? '' : ' disabled'}>` +
+          `<img src="${coinThumb(c.key)}" alt=""><span>${open ? nm(c) : `🔒 ${c.unlock}${tr('판', ' rounds')}`}</span></button>`;
+      }).join('') +
+      `<h3 class="pick-head">${tr('세트 코인', 'Coin sets')}</h3>` +
+      `<p class="pick-note">${tr('동전 대결, 짝 맞추기, 동전 튕기기, 숨은 코인 찾기에서 써요 · 눌러서 안의 코인을 볼 수 있어요', 'Used in Coin Battle, Memory Match, Coin Flick and Hidden Coin · tap a set to see its coins')}</p>` +
+      `<div class="set-list">` + BATTLE_SETS.map(b => {
+        const items = b.items(), first = items[0];
+        const icon = first === undefined ? '' : typeof first === 'string' ? playerIcon(first) : playerIcon(first);
+        return `<button type="button" class="btn sub set-btn" data-act="coinSet" data-key="${b.key}"><span class="set-ic">${icon}</span><b>${nm(b)}</b><small>${tr(`${items.length}개`, `${items.length} coins`)} ›</small></button>`;
+      }).join('') + `</div>`;
   }
 
   function refreshSettings() {
@@ -4115,6 +4485,9 @@
       el.classList.toggle('on', settings[k]);
       el.textContent = settings[k] ? tr('켜짐', 'On') : tr('꺼짐', 'Off');
     }
+    const por = menu.querySelector('[data-set="portrait"]');
+    por.classList.toggle('on', !!settings.portrait);
+    por.textContent = settings.portrait ? tr('켜짐', 'On') : tr('꺼짐', 'Off');
     const vib = menu.querySelector('[data-set="vibrate"]');
     vib.classList.toggle('on', settings.vibrate);
     vib.textContent = navigator.vibrate ? (settings.vibrate ? tr('켜짐', 'On') : tr('꺼짐', 'Off')) : tr('지원 안 함', 'N/A');
@@ -4131,7 +4504,7 @@
   }
 
   function fillHelp() {
-    const pc = input.name === 'space';
+    const pc = false;   // 도움말도 휴대폰과 똑같이 (PC 조작법은 화면 아래 줄에)
     const items = settings.lang === 'ko' ? [
       '화면 밖에는 보이지 않는 큰 상자가 있어요. 화면은 그 상자의 한가운데만 보여 줘요.',
       '게임을 시작하면 동전이 화면 위로 쏟아져요. 동전이 다 떨어지면 바로 흔들 수 있어요.',
@@ -4140,10 +4513,11 @@
       '타로 운세: 동전 78개에 타로 카드 78장이 하나씩 숨어 있어요. 흔들 필요 없이, 동전이 다 떨어지면 바로 동전을 눌러 고르세요. 고른 동전이 가운데로 와서 깜빡이고, 한 번 더 누르면 깨지면서 카드가 나와요. 다른 동전을 누르면 바꿀 수 있어요. 3장 보기는 과거, 현재, 미래 차례로 골라요. 정방향·역방향과 행운 지수는 무작위로 정해져요.',
       '로우-하이 (2인용): 한 사람은 HIGH, 한 사람은 LOW를 골라요. 화면에 남은 동전이 전체의 절반보다 많으면 HIGH WIN, 적으면 LOW WIN이에요.',
       '잔돈 맞추기 (3인용): 세 사람이 1, 2, 3번을 나눠 가져요. 남은 동전 수를 3으로 나눈 나머지가 1이면 1번, 2면 2번, 나누어떨어지면 3번이 이겨요.',
-      '동전 대결 (최대 12인용): 12지신이나 얼굴 코인 중 사람 수만큼 골라요(5개 고르면 5인용). 모두 같은 개수씩 섞여 있고, 화면에 가장 많이 남은 코인이 이겨요. 가장 많이 남은 코인이 둘 이상이면 공동 우승이고, 결승전을 할 수 있어요.',
-      '짝 맞추기 (1~4인용): 처음 3초 동안 동전 앞면을 기억하세요. 동전이 모두 뒤집히면 바로 흔들어 자리를 섞어요. 멈춘 뒤 두 개씩 눌러 뒤집고, 같은 짝이면 사라져요. 혼자 하면 뒤집은 횟수와 시간이 기록되고, 여럿이 할 때는 맞히면 한 번 더 하며 가장 많이 맞힌 사람이 이겨요.',
+      '동전 대결 (최대 12인용): 12지신이나 인물 코인 중 사람 수만큼 골라요(5개 고르면 5인용). 모두 같은 개수씩 섞여 있고, 화면에 가장 많이 남은 코인이 이겨요. 가장 많이 남은 코인이 둘 이상이면 공동 우승이고, 결승전을 할 수 있어요.',
+      '짝 맞추기 (1~4인용): 단계를 골라요. 1단계 6짝, 2단계 8짝처럼 단계마다 2짝씩 늘어요. 처음 3초 동안 동전 앞면을 기억하세요. 동전이 모두 뒤집히면 휴대폰을 흔들거나 화면을 눌러 자리를 섞어요. 멈춘 뒤 두 개씩 눌러 뒤집고, 같은 짝이면 사라져요. 동전을 끌어 옮길 수도 있어요. 다 맞히면 오른쪽 위 다음 단계 버튼으로 넘어가요. 혼자 하면 뒤집은 횟수와 시간이 기록되고, 여럿이 할 때는 맞히면 한 번 더 하며 가장 많이 맞힌 사람이 이겨요.',
       '동전 튕기기 (1~4인용): 사람마다 코인을 하나씩 골라요. 아래 동전을 뒤로 끌었다 놓으면 날아가요. 과녁 가운데 50점, 그다음 30점, 바깥 10점이고, 점선을 넘지 못한 동전은 빠져요. 한 사람당 5번 던지고, 남의 동전을 쳐낼 수도 있어요.',
-      '숨은 코인 찾기: 동전이 쏟아지면 찾을 코인이 다른 동전 밑에 숨어요. 흔들 필요 없이 바로 시작해요. 동전을 밀어 치우며 찾아서 누르세요. 제한 시간은 60초예요.',
+      '코인 떨구기 (세로 화면 전용): 위에서 12지신 동전이 하나씩 떨어져요. 화면 왼쪽을 누르면 왼쪽, 오른쪽을 누르면 오른쪽으로 한 칸 옮겨요. 떨어지는 동전을 누르면 바로 내려가요. 같은 동전 3개 이상이 가로, 세로, 대각선으로 이어지면 터지고, 위 동전이 내려와 또 이어지면 연쇄로 점수가 커져요. 12지신 12종이 모두 나오고, 점수가 오를수록 빨리 떨어져요. 동전이 맨 위까지 쌓이면 끝나요.',
+      '숨은 코인 찾기: 단계를 골라요. 1단계는 1개, 5단계는 5개를 찾아요. 동전이 쏟아지면 찾을 코인이 가운데에 크게 나왔다가 왼쪽 위로 줄어들고, 다른 동전 밑에 숨어요. 동전을 밀어 치우며 찾아서 누르세요. 시간은 언제나 60초이고, 다 찾으면 오른쪽 위 다음 단계 버튼으로 넘어가요.',
       '대기 시간(기본 2초) 동안 흔들지 않으면 동전이 멈춰요.' + (pc ? '' : ' 멈출 때 진동이 울려요.'),
       '화면에 절반 이상 들어온 동전은 화면 안으로 들어오고, 절반보다 적게 걸친 동전은 밖으로 사라져요.',
       (pc ? '' : '휴대폰을 뒤집어 ') + '화면 안의 동전을 세어 보세요.',
@@ -4157,17 +4531,18 @@
       'Tarot Fortune: each of the 78 coins hides one of the 78 tarot cards. No shaking: once the coins land, tap one to pick it. It moves to the center and blinks; tap it again to break it open and see your card, or tap another coin to switch. With three cards you pick your past, present and future in turn. Upright or reversed, and your luck, are decided at random.',
       'Low-High (2 players): one player takes HIGH, the other LOW. If more than half of all coins stay on screen, HIGH wins; fewer, LOW wins.',
       'Make Change (3 players): players take numbers 1, 2 and 3. Divide the coins left by 3: remainder 1 means player 1 wins, 2 means player 2, and no remainder means player 3.',
-      'Coin Battle (up to 12 players): each player picks a Zodiac or Face coin (pick 5 for 5 players). Everyone gets the same number of coins, and the coin with the most left on screen wins. If two or more tie, it is a tie and you can play a final.',
-      'Memory Match (1–4 players): remember the coin faces for 3 seconds. When they all flip over, shake right away to mix them up. Then flip two at a time; matching pairs disappear. Solo play records your tries and time; with friends, a match gives you another turn and the most pairs wins.',
+      'Coin Battle (up to 12 players): each player picks a Zodiac or Character coin (pick 5 for 5 players). Everyone gets the same number of coins, and the coin with the most left on screen wins. If two or more tie, it is a tie and you can play a final.',
+      'Memory Match (1–4 players): pick a stage. Stage 1 has 6 pairs, stage 2 has 8, and each stage adds 2 more. Remember the coin faces for 3 seconds. When they all flip over, shake the phone or tap the screen to mix them up. Then flip two at a time; matching pairs disappear. You can drag coins around too. Clear a stage and use the Next button at the top right. Solo play records your tries and time; with friends, a match gives you another turn and the most pairs wins.',
       'Coin Flick (1–4 players): each player picks a coin. Pull the coin at the bottom back and let go to flick it. The bullseye is 50, then 30, and the outer ring 10. Coins that do not cross the dotted line are removed. Everyone throws 5 times, and you can knock other coins away.',
-      'Find the Hidden Coin: when the coins pour down, the coin to find ends up buried under the others. No shaking; it starts right away. Push coins aside, find it and tap it. You have 60 seconds.',
+      'Coin Drop (portrait only): Zodiac coins fall one at a time. Tap the left or right side of the screen to move one column; tap the falling coin to drop it at once. Three or more of the same coin in a row, column or diagonal pop, and coins above fall and can chain for more points. All 12 Zodiac coins appear, and they fall faster as your score rises. The game ends when a column fills to the top.',
+      'Find the Hidden Coin: pick a stage. Stage 1 hides 1 coin, stage 5 hides 5. When the coins pour down, the coins to find are shown big in the middle, then shrink to the top left and get buried. Push coins aside and tap each one when you find it. You always have 60 seconds; clear a stage and use the Next button at the top right.',
       'If you stop shaking for the wait time (2 seconds by default), the coins stop.' + (pc ? '' : ' Your phone vibrates when they stop.'),
       'Coins at least half inside the screen slide in; coins less than half inside disappear off screen.',
       (pc ? '' : 'Turn your phone back and ') + 'count the coins on screen.',
       'Push coins aside to see the answer written on the floor.',
       (pc ? 'Double-click' : 'Double-tap') + ' to drop new coins. Use the menu button at the top right to come back here.',
     ];
-    if (!pc) items.push(tr('흔드는 방향과 동전 움직임이 반대로 느껴지면 설정에서 축 반전을 바꿔 보세요.', 'If the coins seem to move the wrong way, change Flip axes in Settings.'));
+    if (input.name === 'motion') items.push(tr('흔드는 방향과 동전 움직임이 반대로 느껴지면 설정에서 축 반전을 바꿔 보세요.', 'If the coins seem to move the wrong way, change Flip axes in Settings.'));
     document.getElementById('helpList').innerHTML = items.map(t => `<li>${t}</li>`).join('');
   }
 
@@ -4201,6 +4576,7 @@
       if (mode === 2 || mode === 5) { settings.zodiac = []; showPanel('zodiac'); refreshZodiac(true); }   // 고르는 화면은 늘 아무것도 안 고른 채로 시작
       else if (mode === 3) showPanel('spread');
       else if (mode === 4) { showPanel('memo'); refreshMemo(); }
+      else if (mode === 6) { showPanel('hide'); refreshHide(); }
       else enterGame();
     }
     else if (act === 'zod') {
@@ -4215,15 +4591,19 @@
       if (settings.battleSet !== btn.dataset.set) { settings.battleSet = btn.dataset.set; settings.zodiac = []; saveSettings(); refreshZodiac(true); }
     }
     else if (act === 'zodGo') { if (settings.zodiac.length >= pickRange()[0]) { finalists = null; enterGame(); } }
-    else if (act === 'memPairs') { settings.memPairs = Number(btn.dataset.v); saveSettings(); refreshMemo(); }
+    else if (act === 'memStage') { setMemStage(settings.memStage + Number(btn.dataset.d)); saveSettings(); refreshMemo(); }
+    else if (act === 'hideStage') { settings.hideStage = Math.min(HIDE_MAX_STAGE, Math.max(1, settings.hideStage + Number(btn.dataset.d))); saveSettings(); refreshHide(); }
+    else if (act === 'hideGo') enterGame();
     else if (act === 'memPlayers') { settings.memPlayers = Number(btn.dataset.v); saveSettings(); refreshMemo(); }
-    else if (act === 'memGo') enterGame();
+    else if (act === 'memGo') { if (settings.memStage <= memMaxStage()) enterGame(); }
     else if (act === 'spread') { settings.tarotSpread = Number(btn.dataset.spread) === 3 ? 3 : 1; saveSettings(); enterGame(); }
     else if (act === 'toMode') showPanel('mode');
     else if (act === 'settings') showPanel('settings');
     else if (act === 'phys') showPanel('phys');
     else if (act === 'bgShop') { showPanel('bg'); refreshBgShop(); }
-    else if (act === 'coinShop') { showPanel('coin'); refreshCoinShop(); }
+    else if (act === 'coinShop') { coinView = null; showPanel('coin'); refreshCoinShop(); }
+    else if (act === 'coinSet') { coinView = btn.dataset.key; refreshCoinShop(); document.querySelector('#coinPanel .rows.scroll').scrollTop = 0; }
+    else if (act === 'coinSetBack') { coinView = null; refreshCoinShop(); }
     else if (act === 'pickBg') { settings.bg = btn.dataset.bg; saveSettings(); bgCanvas = makeBackground(); refreshBgShop(); }
     else if (act === 'pickCoin') {
       const c = COIN_SKINS.find(x => x.key === btn.dataset.coin);
@@ -4237,6 +4617,7 @@
     else if (set === 'music') { settings.music = !settings.music; if (!settings.music) stopMusic(); }
     else if (set === 'sparks') settings.sparks = !settings.sparks;
     else if (set === 'vibrate') { settings.vibrate = !settings.vibrate; if (settings.vibrate && navigator.vibrate) navigator.vibrate(60); }
+    else if (set === 'portrait') { settings.portrait = !settings.portrait; applyOrientationLock(true); }
     else if (act === 'resetPhys') {
       for (const d of PHYS_DEFS) P[d.key] = d.def;
       applyPhysChange('coinSize');
@@ -4254,10 +4635,12 @@
   fillHelp();
   openTitle();
   applyLang();
+  if (settings.portrait) applyOrientationLock(false);   // 홈 화면 앱이면 처음부터 잠김
   requestAnimationFrame(frame);
 
   // 테스트용 (콘솔에서 확인 가능)
   window.__coinShake = {
+    get fall() { return fall; },
     get menuZone() { return menuZone; },
     get state() { return state; },
     get coins() { return coins; },
@@ -4267,6 +4650,7 @@
     get hitLoaded() { return !!(hitBufs.normal && hitBufs.tarot); },
     get view() { return { W, H, BW, BH, viewX, viewY, R, screenRect, bodyRect }; },
     fair: (n, size) => fairBoxScale(n, size),
+    _result: () => showResult(),   // 시험용
     start: () => { if (state === 'ready' || state === 'stopped') startRound(); },
     // 확률 시험: 실제 물리로 여러 판을 빠르게 돌려 화면 안에 남은 개수를 센다
     sim(opts) {
