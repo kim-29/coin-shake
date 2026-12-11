@@ -473,7 +473,7 @@
     sym: '', symFill: '#f6d77a', symShadow: 'rgba(0,0,0,0.5)', rot: 0, stars: true,
   };
 
-  // ── 동전 뒷면: 동색 바탕에 별 (동전 던지기 던지기, 타로·짝 맞추기의 뒤집힌 동전) ──
+  // ── 동전 뒷면: 동색 바탕에 별 (동전 던지기, 타로·짝 맞추기의 뒤집힌 동전) ──
   // BACK_STYLE: 'E1' 펜타클(원 + 선 별), 'E2' 두 겹 테 펜타클, 'E3' 별을 채운 펜타클 / 예전 시안 'A'~'D'
   const BACK_STYLE = 'E1';
   // pal: 앞면 코인의 색 (뒷면도 같은 색 동전). 없으면 동색
@@ -1083,11 +1083,11 @@
       const c = colorOf(v.slice(4)), col = c ? c[3] : '#d9a441';
       face = [mixHex(col, 'w', 0.5), mixHex(col, 'w', 0.12), mixHex(col, 'b', 0.12), mixHex(col, 'b', 0.3)];
     } else {
-      const src = v.startsWith('ic:') ? iconSrc(v.slice(3)) : u && u.icon ? iconSrc(u.icon) : u && u.photo ? u.photo : null;
+      const src = v.startsWith('ic:') ? iconSrc(v.slice(3)) : u && u.icon ? iconSrc(u.icon) : u && u.web ? u.web : u && u.photo ? u.photo : null;
       if (src) {
         const im = loadImg(src);
         if (!im) return null;   // 아직 안 읽힘: 잠깐 기본 금화
-        const photo = !!(u && u.photo && !u.icon);
+        const photo = !!(u && u.photo && !u.icon && !u.web);
         draw = (g, r) => {
           if (photo) {
             g.save(); g.beginPath(); g.arc(0, 0, r * 0.74, 0, Math.PI * 2); g.clip();
@@ -1117,6 +1117,7 @@
     const v = coinVisual(id), name = esc(coinName(id)), u = userCoin(v);
     if (typeof v === 'number' || (typeof v === 'string' && v.startsWith('pack:'))) return baseIcon(v);
     if (v.startsWith('col:')) return `<em class="zi ic ${cls}" style="--face:${faceBgCss(coinColor(v))}" role="img" aria-label="${name}"></em>`;
+    if (u && u.web && !u.icon) return `<em class="zi ic ${cls}" role="img" aria-label="${name}"><img src="${u.web}" alt=""></em>`;   // 인터넷에서 찾아 온 아이콘 (이 휴대폰에 저장해 둠)
     if (v.startsWith('ic:') || (u && u.icon)) return `<em class="zi ic ${cls}" role="img" aria-label="${name}"><img src="${iconSrc(v.startsWith('ic:') ? v.slice(3) : u.icon)}" alt=""></em>`;
     if (u && u.photo) return `<em class="zi ic photo ${cls}" role="img" aria-label="${name}"><img src="${u.photo}" alt=""></em>`;
     if (u && u.emoji) { const n = [...u.emoji].length, k = n <= 1 ? 56 : n === 2 ? 36 : n === 3 ? 27 : 21;
@@ -2902,9 +2903,9 @@
 
   function modeLabel() {
     if (mode === 1) return tr('동전 던지기', 'Coin Toss');
-    if (mode === 2) return finalists ? tr(`동전 대결 · 결승전 (${finalists.length}인)`, `Coin Battle · Final (${finalists.length})`) : tr(`동전 대결 (${players().length}인용)`, `Coin Battle (${players().length} players)`);
-    if (mode === 4) return tr(`짝 맞추기 · ${settings.memStage}단계 ${settings.memPairs}짝 · ${settings.memPlayers}인`, `Memory · Stage ${settings.memStage} (${settings.memPairs} pairs) · ${settings.memPlayers}P`);
-    if (mode === 6) return tr(`숨은 코인 찾기 · ${settings.hideStage}단계`, `Hidden Coin · Stage ${settings.hideStage}`);
+    if (mode === 2) return finalists ? tr(`코인의 선택 · 결승전 (${finalists.length}인)`, `Coin Choice · Final (${finalists.length})`) : tr(`코인의 선택 (${players().length}인용)`, `Coin Choice (${players().length} players)`);
+    if (mode === 4) return tr(`짝 맞추기 게임 · ${settings.memStage}단계 ${settings.memPairs}짝 · ${settings.memPlayers}인`, `Memory Game · Stage ${settings.memStage} (${settings.memPairs} pairs) · ${settings.memPlayers}P`);
+    if (mode === 6) return tr(`숨은 코인 찾기 게임 · ${settings.hideStage}단계`, `Hidden Coin Game · Stage ${settings.hideStage}`);
     if (mode === 3) return settings.tarotSpread === 3 ? tr('타로 운세 · 3장 (과거·현재·미래)', 'Tarot · 3 cards (past·present·future)') : tr('타로 운세 · 1장', 'Tarot · 1 card');
     return tr('잔돈 맞추기 (3항 선택운)', 'Make Change (3-way pick)');
   }
@@ -4408,7 +4409,7 @@
   // 내 코인: 기본 코인(고르기) / 세트 코인(구경) / 내가 만든 세트(만들기·고치기)
   // coinView: null = 목록 · 'set:key' = 세트 구경 · 'edit:세트id' = 내 세트 고치기
   //           'add:세트id' = 코인 넣기 (from: 가져오기 · icon: 아이콘 · emoji: 글자 · photo: 사진) · 'coin:세트id:코인id' = 코인 이름 바꾸기
-  let coinView = null, addTab = 'from', delArm = null;
+  let coinView = null, addTab = 'auto', delArm = null;
   const coinTile = (id, act, extra = '') => {
     const v = coinVisual(id);
     const icon = typeof v === 'string' && v.startsWith('pack:') ? liveFaceIcon(v.slice(5), esc(playerName(id))) : playerIcon(id);
@@ -4460,19 +4461,30 @@
     }
     if (view === 'coin' && us && custom.coins[b]) {
       const c = custom.coins[b];
-      tip.innerHTML = tr('코인 이름을 정해요. 동전 대결 결과에도 이 이름이 나와요.', 'Name this coin. The result shows this name too.');
+      tip.innerHTML = tr('코인 이름을 정해요. 코인의 선택 결과에도 이 이름이 나와요.', 'Name this coin. The result shows this name too.');
       head.innerHTML = backBtn('coinEditBack', tr(`← ${esc(us.name || '내 선택세트')}`, `← ${esc(us.name || 'My set')}`), ` data-set="${us.id}"`);
       grid.innerHTML = `<div class="coin-big">${playerIcon('u:' + b)}</div>` +
         `<label class="name-row"><span>${tr('코인 이름', 'Coin name')}</span><input type="text" maxlength="16" data-inp="coinName" data-coin="${b}" value="${esc(c.name || '')}" placeholder="${tr('예: 짜장면', 'e.g. Noodles')}"></label>` +
         `<button type="button" class="btn sub wide${mySetCoin() === 'u:' + b ? ' on' : ''}" data-act="pickCoin" data-coin="u:${b}"><b>${mySetCoin() === 'u:' + b ? tr('✓ 기본 코인으로 설정됨', '✓ Set as default coin') : tr('기본 코인으로 설정', 'Set as default coin')}</b></button>` +
+        `<div class="g-row"><button type="button" class="btn sub" data-act="gSearch" data-coin="${b}"><b>${tr('인터넷 사진 선택', 'Pick a photo online')}</b></button>` +
+        `<button type="button" class="btn sub" data-act="gPaste" data-coin="${b}"><b>${tr('사진 붙여넣기', 'Paste photo')}</b></button></div>` +
+        `<p class="pick-note">${tr('구글에서 사진을 길게 눌러(PC는 오른쪽 클릭) "이미지 복사"를 누르고 이 앱으로 돌아오면 그 사진으로 바로 바뀌어요. 아이폰처럼 안 바뀌면 "사진 붙여넣기"를 눌러 주세요. 사진은 이 휴대폰에만 저장돼요.', 'On Google, long-press a photo (right-click on PC) and choose "Copy image", then come back: the coin changes right away. If not (e.g. iPhone), tap "Paste photo". Saved only on this device.')}</p>` +
+        (c.cand && c.cand.length > 1 ? `<button type="button" class="btn sub wide" data-act="altIcon" data-coin="${b}"><b>${tr('다른 사진·그림으로 바꾸기', 'Try another picture')} (${(c.ci || 0) + 1}/${c.cand.length})</b></button>` : '') +
         `<button type="button" class="btn sub set-del" data-act="coinDel" data-set="${us.id}" data-coin="${b}"><b>${delArm === 'coin:' + b ? tr('한 번 더 누르면 이 코인을 빼요', 'Tap again to remove') : tr('이 코인 빼기', 'Remove this coin')}</b></button>`;
       return;
     }
     if (view === 'add' && us) {
-      const tabs = [['from', tr('선택세트에서 가져오기', 'From sets')], ['icon', tr('아이콘', 'Icons')], ['emoji', tr('이모지·글자', 'Emoji/text')], ['photo', tr('사진', 'Photo')]];
+      if (addTab !== 'auto' && addTab !== 'photo') addTab = 'auto';
+      const tabs = [['auto', tr('이름으로 만들기', 'By name')], ['photo', tr('내 사진', 'My photo')]];
       tip.innerHTML = tr(`<b>${esc(us.name || '내 선택세트')}</b>에 코인을 넣어요 · 지금 ${us.coins.length}개`, `Add coins to <b>${esc(us.name || 'My set')}</b> · ${us.coins.length} now`);
       let body = '', note = '';
-      if (addTab === 'from') {
+      if (addTab === 'auto') {
+        note = tr('메뉴 이름을 띄어쓰기나 쉼표로 나눠 적으면(띄어 쓴 이름은 쉼표로 나눠 주세요) 인터넷에서 사진을 찾아 코인으로 만들어요(적은 말 그대로 검색해요). 사진을 못 찾으면 이모지 그림, 그것도 없으면 글자 코인이 돼요. 적은 이름은 위키미디어 공용 사진 검색으로 전달되고, 받은 사진은 이 휴대폰에만 저장해요.',
+          'Type names separated by spaces or commas (use commas for names with spaces) and photos are found online (searched as typed). If none, an emoji icon or a text coin is used. The names go to the Wikimedia Commons photo search; photos are saved only on this device.');
+        body = `<label class="name-row"><span>${tr('이름들', 'Names')}</span><textarea id="autoNames" rows="4" maxlength="400" placeholder="${tr('짜장면 짬뽕 탕수육', 'Noodles Pizza Burger')}"></textarea></label>` +
+          `<button type="button" class="btn primary wide" id="autoGo" data-act="addAuto" data-set="${us.id}">${tr('아이콘 찾아서 만들기', 'Find icons and make coins')}</button>` +
+          `<p class="pick-note" id="autoStatus"></p>`;
+      } else if (addTab === 'from') {
         // 이미 넣은 코인은 테두리로 표시
         const added = new Set(us.coins.map(c => custom.coins[c]).filter(c => c && c.base !== undefined && c.base !== null).map(c => String(c.base)));
         note = tr('누르는 코인이 내 선택세트에 들어가요. 넣은 코인은 테두리로 표시돼요.', 'Tap coins to add them. Added coins get a border.');
@@ -4508,11 +4520,11 @@
     const basic = { name: '클래식 코인', en: 'Classic coins', items: () => COIN_SKINS };
     grid.innerHTML = `<div class="my-coin"><span class="set-ic">${curIcon}</span><span><small>${tr('기본 코인 (동전 던지기·잔돈 맞추기에 나와요)', 'Default coin (used in Coin Toss & Make Change)')}</small><b>${esc(curName)}</b></span></div>` +
       `<h3 class="pick-head">${tr('선택세트', 'Coin sets')}</h3>` +
-      `<p class="pick-note">${tr('선택세트를 눌러 코인을 보고, 코인을 누르면 기본 코인으로 설정돼요. 선택세트 코인은 동전 대결·짝 맞추기·숨은 코인 찾기에도 나와요.', 'Open a set and tap a coin to set it as your default coin. Set coins also appear in Coin Battle, Memory Match and Hidden Coin.')}</p>` +
+      `<p class="pick-note">${tr('선택세트를 눌러 코인을 보고, 코인을 누르면 기본 코인으로 설정돼요. 선택세트 코인은 코인의 선택·짝 맞추기·숨은 코인 찾기에도 나와요.', 'Open a set and tap a coin to set it as your default coin. Set coins also appear in Coin Choice, Memory Match and Hidden Coin.')}</p>` +
       `<div class="set-list">` + setBtn(basic, `data-act="coinSet" data-key="basic"`, `<img class="zi" src="${coinThumb('gold')}" alt="">`) +
       BATTLE_SETS.map(b2 => setBtn(b2, `data-act="coinSet" data-key="${b2.key}"`)).join('') + `</div>` +
       `<h3 class="pick-head">${tr('내가 만든 선택세트', 'My sets')}</h3>` +
-      `<p class="pick-note">${tr('이름을 직접 정한 선택세트로 동전 대결을 할 수 있어요 · 이 휴대폰(브라우저)에만 저장돼요', 'Play Coin Battle with sets you name yourself · saved only on this device')}</p>` +
+      `<p class="pick-note">${tr('이름을 직접 정한 선택세트로 코인의 선택을 할 수 있어요 · 이 휴대폰(브라우저)에만 저장돼요', 'Play Coin Choice with sets you name yourself · saved only on this device')}</p>` +
       `<div class="set-list">` + custom.sets.map(st => setBtn(userSetOf(st), `data-act="setEdit" data-set="${st.id}"`)).join('') +
       `<button type="button" class="btn primary wide" data-act="setNew">${tr('＋ 새 선택세트 만들기', '＋ New set')}</button></div>`;
   }
@@ -4531,6 +4543,243 @@
       im.src = url;
     });
   }
+  // ── 이름으로 아이콘 찾아 만들기: 무료 아이콘 검색 서비스(Iconify)에서 찾는다 ──
+  // 먼저 인터넷에서 찾고, 못 찾거나 인터넷이 안 되면 앱 안의 한국어 이름표(음식 세트)와 맞춘다. 라이선스가 넉넉한 세트(Fluent MIT, Noto Apache 2.0)만 쓴다.
+  const WEB_API = 'https://api.iconify.design', WEB_SETS = 'fluent-emoji-flat,noto';
+  const KO_EN = {
+    짜장: 'steaming bowl', 짬뽕: 'steaming bowl', 탕수육: 'cut of meat', 볶음밥: 'fried rice', 비빔밥: 'bibimbap', 냉면: 'steaming bowl', 칼국수: 'steaming bowl', 우동: 'steaming bowl', 국수: 'steaming bowl', 파스타: 'spaghetti', 스파게티: 'spaghetti',
+    국밥: 'pot of food', 찌개: 'pot of food', 김치: 'leafy green', 삼겹살: 'cut of meat', 고기: 'meat', 족발: 'cut of meat', 보쌈: 'cut of meat', 곱창: 'cut of meat', 회: 'sushi', 초밥: 'sushi', 돈까스: 'cutlet', 돈가스: 'cutlet',
+    치킨: 'chicken', 피자: 'pizza', 햄버거: 'hamburger', 샌드위치: 'sandwich', 샐러드: 'salad', 떡볶이: 'rice cake', 떡: 'rice cake', 순대: 'sausage', 어묵: 'fish cake', 만두: 'dumpling', 라면: 'ramen', 밥: 'cooked rice',
+    커피: 'coffee', 아메리카노: 'coffee', 라떼: 'coffee', 차: 'teacup', 우유: 'milk', 맥주: 'beer', 소주: 'sake', 와인: 'wine', 주스: 'juice', 콜라: 'cup with straw', 물: 'droplet',
+    빵: 'bread', 케이크: 'cake', 쿠키: 'cookie', 아이스크림: 'ice cream', 초콜릿: 'chocolate', 도넛: 'doughnut', 사과: 'apple', 바나나: 'banana', 딸기: 'strawberry', 포도: 'grapes', 수박: 'watermelon', 귤: 'tangerine', 복숭아: 'peach',
+    영화: 'clapper board', 책: 'books', 게임: 'video game', 운동: 'soccer ball', 산책: 'person walking', 등산: 'mountain', 여행: 'airplane', 쇼핑: 'shopping bags', 청소: 'broom', 빨래: 'soap', 요리: 'cooking', 낮잠: 'sleeping face', 잠: 'bed', 공부: 'books', 일: 'briefcase',
+    집: 'house', 회사: 'office building', 학교: 'school', 병원: 'hospital', 카페: 'hot beverage', 식당: 'fork and knife', 공원: 'national park', 바다: 'water wave', 산: 'mountain', 해: 'sun', 달: 'crescent moon', 별: 'star', 눈: 'snowflake', 비: 'umbrella with rain drops',
+    엄마: 'woman', 아빠: 'man', 아이: 'child', 친구: 'handshake', 강아지: 'dog face', 개: 'dog face', 고양이: 'cat face', 토끼: 'rabbit face', 곰: 'bear', 돼지: 'pig face',
+    파랑: 'blue circle', 빨강: 'red circle', 노랑: 'yellow circle', 초록: 'green circle', 보라: 'purple circle', 검정: 'black circle', 하양: 'white circle',
+  };
+  const webFetch = async (url, ms = 8000) => {
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), ms);
+    try { const r = await fetch(url, { signal: ctl.signal }); if (!r.ok) throw new Error(r.status); return r; } finally { clearTimeout(t); }
+  };
+  const normName = t => String(t).toLowerCase().replace(/\s+/g, '');
+  const LOCAL_ALIAS = { 짜장면: '라면', 짬뽕: '라면', 냉면: '라면', 칼국수: '라면', 우동: '라면', 국수: '라면', 쌀국수: '라면', 스파게티: '파스타', 볶음국수: '라면' };   // 같은 그림을 쓰는 이름
+  function localEntryFor(name) {   // 앱 안의 한국어·영어 이름표와 맞추기 → [파일, 한국어, 영어]
+    const n = normName(LOCAL_ALIAS[String(name).trim()] || name), food = (ICON_SETS.find(x => x.key === 'food') || { coins: [] }).coins;
+    return food.find(([, ko, en]) => normName(ko) === n || normName(en) === n) || food.find(([, ko]) => n.length >= 2 && normName(ko).length >= 2 && (normName(ko).includes(n) || n.includes(normName(ko))));
+  }
+  const localIconFor = name => { const e = localEntryFor(name); return e ? e[0] : null; };
+  function webQueries(name) {
+    const out = [], n = String(name).trim();
+    const le = localEntryFor(n); if (le) out.push(le[2].toLowerCase());   // 앱 안 이름표의 영어 이름도 검색어로
+    for (const k of Object.keys(KO_EN)) if (n.includes(k)) out.push(KO_EN[k]);
+    if (/^[\x00-\x7f]+$/.test(n)) out.push(n);   // 영어로 적으면 그대로 검색
+    return [...new Set(out)];
+  }
+  let webWhy = '';   // 마지막 검색이 실패한 이유 (화면에 보여 주기)
+  async function webSearch(name) {
+    const ids = [], qs = webQueries(name);
+    webWhy = qs.length ? '' : tr('검색어로 바꿀 영어 낱말을 몰라요', 'no English keyword known');
+    for (const q of qs) {
+      try {
+        const r = await webFetch(`${WEB_API}/search?query=${encodeURIComponent(q)}&prefixes=${WEB_SETS}&limit=8`);
+        const j = await r.json();
+        if (!(j.icons || []).length) webWhy = tr(`"${q}" 검색 결과가 없어요`, `no results for "${q}"`);
+        for (const id of (j.icons || [])) if (!ids.includes(id)) ids.push(id);
+      } catch (e) { webWhy = tr(`인터넷 검색 서비스에 연결하지 못했어요 (${e && e.message ? e.message : e})`, `could not reach the icon service (${e && e.message ? e.message : e})`); }
+      if (ids.length >= 6) break;
+    }
+    return ids.slice(0, 8);
+  }
+  async function webSvg(id) {   // 'prefix:name' → 이 휴대폰에 저장할 SVG 데이터 주소
+    const [pre, nm2] = id.split(':');
+    if (!/^[a-z0-9-]+$/.test(pre) || !/^[a-z0-9-]+$/.test(nm2 || '')) throw new Error('id');
+    let r;
+    try { r = await webFetch(`${WEB_API}/${pre}/${nm2}.svg`); } catch (e) { webWhy = tr(`인터넷에서 그림을 받지 못했어요: ${e && e.message ? e.message : e}`, `download failed: ${e && e.message ? e.message : e}`); throw e; }
+    let t = await r.text();
+    if (!/^\s*<svg[\s>]/.test(t) || t.length > 60000) throw new Error('svg');
+    t = t.replace(/\swidth="[^"]*"/, ' width="256"').replace(/\sheight="[^"]*"/, ' height="256"');
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(t);
+  }
+  // ── 사진 검색: 위키미디어 공용(Wikimedia Commons). API 열쇠 없이 브라우저에서 바로 쓸 수 있고, 적은 말 그대로(한국어·영어·중국어 …) 찾는다 ──
+  const PHOTO_API = 'https://commons.wikimedia.org/w/api.php';
+  async function photoSearch(name) {
+    const q = String(name).trim() + ' filetype:bitmap';
+    const url = `${PHOTO_API}?action=query&format=json&origin=*&generator=search&gsrnamespace=6&gsrlimit=8&gsrsearch=${encodeURIComponent(q)}&prop=imageinfo&iiprop=url&iiurlwidth=256`;
+    try {
+      const j = await (await webFetch(url)).json();
+      const pages = Object.values((j.query && j.query.pages) || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
+      const urls = pages.map(pg => pg.imageinfo && pg.imageinfo[0] && (pg.imageinfo[0].thumburl || pg.imageinfo[0].url)).filter(u => u && /^https:\/\/upload\.wikimedia\.org\//.test(u));
+      if (!urls.length) webWhy = tr(`"${name}" 사진 검색 결과가 없어요`, `no photos for "${name}"`);
+      return urls.map(u => 'photo:' + u);
+    } catch (e) { webWhy = tr(`사진 검색 서비스에 연결하지 못했어요 (${e && e.message ? e.message : e})`, `could not reach the photo service (${e && e.message ? e.message : e})`); return []; }
+  }
+  async function photoFromUrl(u) {   // 받은 사진을 사진 코인처럼 192px로 줄여 이 휴대폰에 저장
+    const blob = await (await webFetch(u, 12000)).blob();
+    if (!/^image\//.test(blob.type)) throw new Error('not image');
+    return photoToDataUrl(blob);
+  }
+
+  // ── 한국어 이모지 이름표로 찾기 (emoji-ko.js: 유니코드 CLDR 한국어 이름·연관어, 인터넷 없이 찾음) ──
+  let emojiIdx = null;
+  function emojiIndex() {
+    if (emojiIdx) return emojiIdx;
+    emojiIdx = String(window.EMOJI_KO || '').split('\n').filter(Boolean).map(l => {
+      const [n, k] = l.split('|');
+      return { n, kws: (k || '').split(',').map(normName).filter(Boolean) };
+    });
+    return emojiIdx;
+  }
+  // 같은 음식을 다르게 부르는 이름 → 이름표에 있는 말
+  const KO_ALIAS = { 자장면: '짜장면', 짜장면: '국수', 짬뽕: '국수', 냉면: '국수', 칼국수: '국수', 우동: '국수', 잔치국수: '국수', 비빔국수: '국수', 라멘: '라면',
+    돈까스: '돈가스', 탕수육: '고기', 삼겹살: '베이컨', 제육: '고기', 불고기: '고기', 갈비: '고기', 순대: '소시지', 김밥: '김밥', 떡볶이: '떡', 아메리카노: '커피', 라떼: '커피' };
+  function koIconsFor(name) {   // 이름과 비슷한 이모지 파일 이름들 (점수 순)
+    const q0 = normName(name), qs = [q0];
+    for (let k = 0, q = q0; k < 3 && KO_ALIAS[q]; k++) { q = normName(KO_ALIAS[q]); qs.push(q); }
+    const out = [];
+    for (const e of emojiIndex()) {
+      let best = 0;
+      e.kws.forEach((kw, i) => {
+        for (const [qi, q] of qs.entries()) {
+          const pen = qi * 5;   // 다른 이름으로 바꿔 찾은 것은 조금 낮게
+          let sc = 0;
+          if (q === kw) sc = (i === 0 ? 100 : 90) - pen;
+          else if (kw.length >= 2 && q.includes(kw)) sc = 60 + kw.length - pen;
+          else if (q.length >= 2 && kw.includes(q)) sc = 50 - pen;
+          else if (kw.length === 1 && q.length >= 2 && q.endsWith(kw) && '면밥국탕빵떡차술'.includes(kw)) sc = 20 - pen;   // 짜장면 → 면, 볶음밥 → 밥처럼 음식 끝말만
+          if (sc > best) best = sc;
+        }
+      });
+      if (best > 0) out.push([best, e.n]);
+    }
+    return out.sort((x, y) => y[0] - x[0]).slice(0, 8).map(x => 'fluent-emoji-flat:' + x[1]);
+  }
+  const LOCAL_FILES = new Set([].concat(...ICON_LIB.map(c => c.items), ...ICON_SETS.map(st => st.coins.map(c => c[0]))));
+  // 후보 하나의 그림: 앱 안에 있으면 그 파일, 없으면 인터넷에서 받아 이 휴대폰에 저장
+  async function iconData(id) {
+    if (id.startsWith('photo:')) return { photo: await photoFromUrl(id.slice(6)) };
+    const [pre, n] = id.split(':');
+    if (pre === 'fluent-emoji-flat' && LOCAL_FILES.has(n)) return { icon: n };
+    try { return { web: await webSvg(id) }; }
+    catch (e) {   // 피부색이 있는 이모지는 서비스에 따라 '-default' 없이 올라 있기도 함
+      if (n && n.endsWith('-default')) return { web: await webSvg(id.replace(/-default$/, '')) };
+      throw e;
+    }
+  }
+  let autoBusy = false;
+  async function makeFromNames(setId) {
+    if (autoBusy) return;
+    const ta = document.getElementById('autoNames'), st = document.getElementById('autoStatus'), go = document.getElementById('autoGo');
+    // 쉼표가 있으면 쉼표·줄바꿈으로만 나눠 '김치 찌개'처럼 띄어 쓴 이름을 지키고, 쉼표가 없으면 띄어쓰기·줄바꿈으로 나눈다
+    const raw = ta.value || '';
+    const names = [...new Set(raw.split(/[,，、]/.test(raw) ? /[,\n，、]+/ : /\s+/).map(x => x.trim()).filter(Boolean))].slice(0, 40);
+    if (!names.length) { showCoinToast(tr('이름을 적어 주세요.', 'Type some names.')); return; }
+    autoBusy = true; go.disabled = true;
+    const miss = [], netFail = []; let made = 0, viaWeb = 0;
+    for (let i = 0; i < names.length; i++) {
+      const name = names[i];
+      st.textContent = tr(`찾는 중… ${i + 1}/${names.length} · ${name}`, `Searching… ${i + 1}/${names.length} · ${name}`);
+      let cand = await photoSearch(name);          // 1) 인터넷 사진 검색 (적은 말 그대로)
+      const emo = koIconsFor(name);                 // 2) 못 받으면 이모지 그림 (한국어 이름표)
+      cand = cand.concat(emo.length ? emo : await webSearch(name));
+      let data = null;
+      for (let k = 0; k < cand.length && !data; k++) {
+        try { data = Object.assign({ name, cand, ci: k }, await iconData(cand[k])); if (data.web || data.photo) viaWeb++; }
+        catch (e) { if (!netFail.includes(name)) netFail.push(name); }
+      }
+      if (!data) { data = { name, emoji: [...name].slice(0, 3).join('') }; miss.push(name); }   // 못 찾으면 글자 코인
+      if (addUserCoin(setId, data)) made++; else break;
+    }
+    autoBusy = false;
+    refreshCoinShop();
+    const note = document.getElementById('autoStatus');
+    if (note) note.textContent = tr(`${made}개를 만들었어요 (인터넷에서 받은 사진·그림 ${viaWeb}개).`, `Made ${made} coins (${viaWeb} photos/icons downloaded).`)
+      + (miss.length ? tr(` 그림을 못 찾아 글자 코인으로 만든 것: ${miss.join(', ')}.`, ` No icon, made as text: ${miss.join(', ')}.`) : '')
+      + (netFail.length ? tr(` 인터넷에서 그림을 받지 못한 이름: ${netFail.join(', ')} (${webWhy || '연결 실패'}).`, ` Could not download for: ${netFail.join(', ')}.`) : '')
+      + tr(' 코인을 누르면 다른 그림으로 바꿀 수 있어요.', ' Tap a coin to try another icon.');
+  }
+  // ── 구글에서 찾기 + 붙여넣기: 구글 이미지 검색(사용 권한: 크리에이티브 커먼즈)을 새 탭으로 열고, 사람이 고른 사진을 복사해 붙여 넣는다 ──
+  function googleSearch(coinId) {
+    const c = custom.coins[coinId]; if (!c) return;
+    const q = (c.name || '').trim() || tr('코인', 'coin');
+    window.open(`https://www.google.com/search?tbm=isch&tbs=il:cl&hl=${settings.lang === 'en' ? 'en' : 'ko'}&q=${encodeURIComponent(q)}`, '_blank', 'noopener');
+    gPending = { coin: coinId, at: Date.now() };
+  }
+  // 구글 탭에서 이 앱으로 돌아오면 복사해 둔 사진을 읽어 바로 반영한다 (크롬·안드로이드·PC: 처음 한 번 권한 허용 필요, 아이폰 사파리는 막혀 있어 붙여넣기로 대신)
+  let gPending = null, gBusy = false;
+  const blobSig = async b => { const a = new Uint8Array(await b.slice(0, 256).arrayBuffer()); let h = b.size; for (const x of a) h = (h * 31 + x) >>> 0; return b.type + ':' + h; };
+  async function applyCopiedOnReturn() {
+    if (!gPending || gBusy || document.visibilityState !== 'visible') return;
+    if (Date.now() - gPending.at > 30 * 60 * 1000) { gPending = null; return; }
+    const m = /^coin:[^:]+:(.+)$/.exec(coinView || '');
+    if (!m || m[1] !== gPending.coin || document.getElementById('coinPanel').hidden) return;
+    if (!navigator.clipboard || !navigator.clipboard.read) { gPending = null; return; }
+    gBusy = true;
+    const pend = gPending; gPending = null;   // 돌아올 때 딱 한 번만 읽는다 (권한 창이 계속 뜨지 않게)
+    try {
+      if (navigator.permissions && navigator.permissions.query) {
+        try { if ((await navigator.permissions.query({ name: 'clipboard-read' })).state === 'denied') { gBusy = false; return; } } catch (e) { /* 이 브라우저는 확인 못 함 */ }
+      }
+      for (const item of await navigator.clipboard.read()) {
+        const t = item.types.find(x => x.startsWith('image/'));
+        if (!t) continue;
+        const blob = await item.getType(t), sig = await blobSig(blob);
+        let last = ''; try { last = localStorage.getItem('coinshake.lastClipSig') || ''; } catch (e) {}
+        if (sig === last) break;   // 예전에 이미 쓴 사진이면 무시 (새로 복사한 게 아님)
+        if (await setCoinPhoto(pend.coin, blob)) {
+          try { localStorage.setItem('coinshake.lastClipSig', sig); } catch (e) {}
+          refreshCoinShop();
+        }
+        break;
+      }
+    } catch (e) { /* 권한 거부·포커스 없음 등: 길게 눌러 붙여넣기로 대신 */ }
+    gBusy = false;
+  }
+  window.addEventListener('focus', () => setTimeout(applyCopiedOnReturn, 150));
+  document.addEventListener('visibilitychange', () => setTimeout(applyCopiedOnReturn, 400));
+  async function setCoinPhoto(coinId, blob) {
+    const c = custom.coins[coinId]; if (!c || !blob) return false;
+    try {
+      const photo = await photoToDataUrl(blob);
+      const old = { icon: c.icon, web: c.web, emoji: c.emoji, photo: c.photo, base: c.base };
+      delete c.icon; delete c.web; delete c.emoji; delete c.base; c.photo = photo;
+      if (!saveCustom()) { Object.assign(c, old); showCoinToast(tr('저장 공간이 모자라요. 사진 코인을 몇 개 빼 주세요.', 'Not enough storage.')); return false; }
+      iconSprites = {}; showCoinToast(tr('사진으로 바꿨어요', 'Photo set')); return true;
+    } catch (e) { showCoinToast(tr('이 사진은 쓸 수 없어요. 다른 사진을 복사해 주세요.', 'This image cannot be used. Try another.')); return false; }
+  }
+  async function pasteFromClipboard(coinId) {
+    if (navigator.clipboard && navigator.clipboard.read) {
+      try {
+        for (const item of await navigator.clipboard.read()) {
+          const t = item.types.find(x => x.startsWith('image/'));
+          if (t) return setCoinPhoto(coinId, await item.getType(t));
+        }
+        showCoinToast(tr('복사한 사진이 없어요. 구글에서 사진을 길게 눌러 "이미지 복사"를 해 주세요.', 'No copied image. Copy an image first.'));
+        return false;
+      } catch (e) { /* 권한이 없으면 아래 안내 */ }
+    }
+    showCoinToast(tr('이 브라우저에서는 버튼으로 붙여넣기가 안 돼요. 이 화면에서 길게 눌러 붙여넣기(PC는 Ctrl+V)를 해 주세요.', 'Paste with Ctrl+V (or long-press → Paste) on this screen.'));
+    return false;
+  }
+  // 코인 편집 화면에서는 Ctrl+V(휴대폰은 길게 눌러 붙여넣기)로도 사진을 넣을 수 있음
+  document.addEventListener('paste', e => {
+    const m = /^coin:[^:]+:(.+)$/.exec(coinView || '');
+    if (!m || document.getElementById('coinPanel').hidden) return;
+    const f = [...((e.clipboardData && e.clipboardData.files) || [])].find(x => /^image\//.test(x.type));
+    if (!f) return;
+    e.preventDefault();
+    setCoinPhoto(m[1], f).then(async ok => { if (ok) { gPending = null; try { localStorage.setItem('coinshake.lastClipSig', await blobSig(f)); } catch (err) {} refreshCoinShop(); } });
+  });
+  async function nextWebIcon(coinId) {
+    const c = custom.coins[coinId];
+    if (!c || !c.cand || c.cand.length < 2) return;
+    for (let k = 1; k < c.cand.length; k++) {
+      const i = ((c.ci || 0) + k) % c.cand.length;
+      try { const d = await iconData(c.cand[i]); delete c.icon; delete c.web; delete c.emoji; delete c.photo; Object.assign(c, d); c.ci = i; saveCustom(); iconSprites = {}; return; }
+      catch (e) { webWhy = String(e && e.message || e); }
+    }
+    showCoinToast(tr(`다른 그림을 가져오지 못했어요 (${webWhy}).`, `Could not get another icon (${webWhy}).`));
+  }
+
   function addUserCoin(setId, data) {
     const st = userSetById(setId);
     if (!st) return null;
@@ -4622,6 +4871,10 @@
       const id = addUserCoin(btn.dataset.set, { name: '', icon: btn.dataset.icon });
       if (id) { coinView = `coin:${btn.dataset.set}:${id}`; sc(); refreshCoinShop(); focusName(); return; }
     }
+    else if (act === 'addAuto') { makeFromNames(btn.dataset.set); return; }
+    else if (act === 'gSearch') { googleSearch(btn.dataset.coin); return; }
+    else if (act === 'gPaste') { pasteFromClipboard(btn.dataset.coin).then(ok => { if (ok) { gPending = null; refreshCoinShop(); } }); return; }
+    else if (act === 'altIcon') { nextWebIcon(btn.dataset.coin).then(() => { sc(); refreshCoinShop(); }); return; }
     else if (act === 'addEmoji') {
       const v = (document.getElementById('emojiInp').value || '').trim();
       if (!v) { showCoinToast(tr('이모지나 글자를 넣어 주세요.', 'Type an emoji or text.')); return; }
@@ -4674,10 +4927,10 @@
       '타로 운세: 동전 78개에 타로 카드 78장이 하나씩 숨어 있어요. 흔들 필요 없이, 동전이 다 떨어지면 바로 동전을 눌러 고르세요. 고른 동전이 가운데로 와서 깜빡이고, 한 번 더 누르면 깨지면서 카드가 나와요. 다른 동전을 누르면 바꿀 수 있어요. 3장 보기는 과거, 현재, 미래 차례로 골라요. 정방향·역방향과 행운 지수는 무작위로 정해져요.',
       '동전 던지기 (2항 선택운): 큰 동전 하나를 클릭해서 던져요. 앞면(기본 코인 그림)이 나올지 뒷면(별)이 나올지 반반이에요. 둘 중 하나를 정할 때 써요.',
       '잔돈 맞추기 (3항 선택운): 세 사람이 1, 2, 3번을 나눠 가져요. 남은 동전 수를 3으로 나눈 나머지가 1이면 1번, 2면 2번, 나누어떨어지면 3번이 이겨요.',
-      '동전 대결 (다항 선택운): 12지신, 인물, 음식, 내가 만든 선택세트에서 코인을 2~12개 골라요. 여러 선택세트를 섞어 골라도 돼요. 모두 같은 개수씩 섞여 있고, 화면에 가장 많이 남은 코인이 이겨요. 둘 이상이 같으면 공동 우승이고, 결승전을 할 수 있어요. 메뉴나 할 일을 정할 때 써 보세요.',
-      '내가 만든 선택세트: 설정 › 내 코인에서 새 선택세트를 만들고 이름을 정해요. 다른 선택세트의 코인을 가져와 이름을 바꾸거나, 아이콘·이모지·글자·사진으로 새 코인을 만들 수 있어요. 코인 수 제한은 없고, 이 휴대폰(브라우저)에만 저장돼요.',
-      '짝 맞추기 (1~4인용): 단계를 골라요. 1단계 6짝, 2단계 8짝처럼 단계마다 2짝씩 늘어요. 처음 3초 동안 동전 앞면을 기억하세요. 동전이 모두 뒤집히면 휴대폰을 흔들거나 화면을 눌러 자리를 섞어요. 멈춘 뒤 두 개씩 눌러 뒤집고, 같은 짝이면 사라져요. 동전을 끌어 옮길 수도 있어요. 다 맞히면 오른쪽 위 다음 단계 버튼으로 넘어가요. 혼자 하면 뒤집은 횟수와 시간이 기록되고, 여럿이 할 때는 맞히면 한 번 더 하며 가장 많이 맞힌 사람이 이겨요.',
-      '숨은 코인 찾기: 단계를 골라요. 1단계는 1개, 5단계는 5개를 찾아요. 동전이 쏟아지면 찾을 코인이 가운데에 크게 나왔다가 왼쪽 위로 줄어들고, 다른 동전 밑에 숨어요. 동전을 밀어 치우며 찾아서 누르세요. 시간은 언제나 60초이고, 다 찾으면 오른쪽 위 다음 단계 버튼으로 넘어가요.',
+      '코인의 선택 (다항 선택운): 12지신, 인물, 음식, 내가 만든 선택세트에서 코인을 2~12개 골라요. 여러 선택세트를 섞어 골라도 돼요. 모두 같은 개수씩 섞여 있고, 화면에 가장 많이 남은 코인이 이겨요. 둘 이상이 같으면 공동 우승이고, 결승전을 할 수 있어요. 메뉴나 할 일을 정할 때 써 보세요.',
+      '내가 만든 선택세트: 설정 › 내 코인에서 새 선택세트를 만들고 이름을 정해요. 메뉴 이름을 띄어쓰기나 쉼표로 나눠 적으면 인터넷에서 사진을 찾아 코인을 만들어 줘요(적은 이름만 사진 검색 서비스로 전달돼요). 내 사진으로 만들 수도 있고, 코인을 눌러 \'인터넷 사진 선택\'으로 사진을 바꿀 수도 있어요. 코인 수 제한은 없고, 이 휴대폰(브라우저)에만 저장돼요.',
+      '짝 맞추기 게임 (1~4인용): 단계를 골라요. 1단계 6짝, 2단계 8짝처럼 단계마다 2짝씩 늘어요. 처음 3초 동안 동전 앞면을 기억하세요. 동전이 모두 뒤집히면 휴대폰을 흔들거나 화면을 눌러 자리를 섞어요. 멈춘 뒤 두 개씩 눌러 뒤집고, 같은 짝이면 사라져요. 동전을 끌어 옮길 수도 있어요. 다 맞히면 오른쪽 위 다음 단계 버튼으로 넘어가요. 혼자 하면 뒤집은 횟수와 시간이 기록되고, 여럿이 할 때는 맞히면 한 번 더 하며 가장 많이 맞힌 사람이 이겨요.',
+      '숨은 코인 찾기 게임: 단계를 골라요. 1단계는 1개, 5단계는 5개를 찾아요. 동전이 쏟아지면 찾을 코인이 가운데에 크게 나왔다가 왼쪽 위로 줄어들고, 다른 동전 밑에 숨어요. 동전을 밀어 치우며 찾아서 누르세요. 시간은 언제나 60초이고, 다 찾으면 오른쪽 위 다음 단계 버튼으로 넘어가요.',
       '대기 시간(기본 2초) 동안 흔들지 않으면 동전이 멈춰요.' + (pc ? '' : ' 멈출 때 진동이 울려요.'),
       '화면에 절반 이상 들어온 동전은 화면 안으로 들어오고, 절반보다 적게 걸친 동전은 밖으로 사라져요.',
       (pc ? '' : '휴대폰을 뒤집어 ') + '화면 안의 동전을 세어 보세요.',
@@ -4691,10 +4944,10 @@
       'Tarot Fortune: each of the 78 coins hides one of the 78 tarot cards. No shaking: once the coins land, tap one to pick it. It moves to the center and blinks; tap it again to break it open and see your card, or tap another coin to switch. With three cards you pick your past, present and future in turn. Upright or reversed, and your luck, are decided at random.',
       'Coin Toss (2-way pick): click to toss one big coin. Heads (your default coin) or tails (the star), 50/50. Use it to pick between two choices.',
       'Make Change (3-way pick): players take numbers 1, 2 and 3. Divide the coins left by 3: remainder 1 means player 1 wins, 2 means player 2, and no remainder means player 3.',
-      'Coin Battle (multi-way pick): pick 2 to 12 coins from Zodiac, Characters, Food or your own sets. You can mix sets. Everyone gets the same number of coins, and the coin with the most left on screen wins. If two or more tie, you can play a final. Handy for picking a menu or deciding who does what.',
-      'My sets: in Settings › My coins, make a new set and name it. Add coins from other sets and rename them, or make new coins from icons, emoji, text or photos. There is no limit, and everything is saved only on this device (browser).',
-      'Memory Match (1–4 players): pick a stage. Stage 1 has 6 pairs, stage 2 has 8, and each stage adds 2 more. Remember the coin faces for 3 seconds. When they all flip over, shake the phone or tap the screen to mix them up. Then flip two at a time; matching pairs disappear. You can drag coins around too. Clear a stage and use the Next button at the top right. Solo play records your tries and time; with friends, a match gives you another turn and the most pairs wins.',
-      'Find the Hidden Coin: pick a stage. Stage 1 hides 1 coin, stage 5 hides 5. When the coins pour down, the coins to find are shown big in the middle, then shrink to the top left and get buried. Push coins aside and tap each one when you find it. You always have 60 seconds; clear a stage and use the Next button at the top right.',
+      'Coin Choice (multi-way pick): pick 2 to 12 coins from Zodiac, Characters, Food or your own sets. You can mix sets. Everyone gets the same number of coins, and the coin with the most left on screen wins. If two or more tie, you can play a final. Handy for picking a menu or deciding who does what.',
+      'My sets: in Settings › My coins, make a new set and name it. Type names separated by spaces or commas and photos are found online (only the typed names go to the photo search service). You can also use your own photo, or tap a coin and use \'Pick a photo online\'. There is no limit, and everything is saved only on this device (browser).',
+      'Memory Match Game (1–4 players): pick a stage. Stage 1 has 6 pairs, stage 2 has 8, and each stage adds 2 more. Remember the coin faces for 3 seconds. When they all flip over, shake the phone or tap the screen to mix them up. Then flip two at a time; matching pairs disappear. You can drag coins around too. Clear a stage and use the Next button at the top right. Solo play records your tries and time; with friends, a match gives you another turn and the most pairs wins.',
+      'Find the Hidden Coin Game: pick a stage. Stage 1 hides 1 coin, stage 5 hides 5. When the coins pour down, the coins to find are shown big in the middle, then shrink to the top left and get buried. Push coins aside and tap each one when you find it. You always have 60 seconds; clear a stage and use the Next button at the top right.',
       'If you stop shaking for the wait time (2 seconds by default), the coins stop.' + (pc ? '' : ' Your phone vibrates when they stop.'),
       'Coins at least half inside the screen slide in; coins less than half inside disappear off screen.',
       (pc ? '' : 'Turn your phone back and ') + 'count the coins on screen.',
@@ -4761,7 +5014,7 @@
     else if (act === 'phys') showPanel('phys');
     else if (act === 'bgShop') { showPanel('bg'); refreshBgShop(); }
     else if (act === 'coinShop') { coinView = null; showPanel('coin'); refreshCoinShop(); }
-    else if (['coinSet', 'coinSetBack', 'setNew', 'setEdit', 'coinEditBack', 'setDel', 'coinEdit', 'coinDel', 'coinAdd', 'addTab', 'addFrom', 'addIcon', 'addEmoji'].includes(act)) coinShopAct(act, btn);
+    else if (['coinSet', 'coinSetBack', 'setNew', 'setEdit', 'coinEditBack', 'setDel', 'coinEdit', 'coinDel', 'coinAdd', 'addTab', 'addFrom', 'addIcon', 'addEmoji', 'addAuto', 'altIcon', 'gSearch', 'gPaste'].includes(act)) coinShopAct(act, btn);
     else if (act === 'pickBg') { settings.bg = btn.dataset.bg; saveSettings(); bgCanvas = makeBackground(); refreshBgShop(); }
     else if (act === 'pickCoin') {   // 기본 코인이든 세트 코인이든 누른 코인을 동전 던지기·잔돈 맞추기에 씀
       const raw = btn.dataset.coin, c = COIN_SKINS.find(x => x.key === raw);

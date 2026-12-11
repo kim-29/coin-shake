@@ -57,9 +57,9 @@
           <button type="button" class="btn mode" data-act="mode" data-mode="3" data-en="<b>Tarot Fortune</b><small>Pick a coin and read today's fortune from its tarot card</small>"><b>타로 운세</b><small>동전을 골라 그 안의 타로 카드로 오늘의 운세 보기</small></button>
           <button type="button" class="btn mode" data-act="mode" data-mode="1" data-en="<b>Coin Toss (2-way pick)</b><small>Toss one coin to pick between two</small>"><b>동전 던지기 (2항 선택운)</b><small>동전 하나를 던져 둘 중 하나를 정해요</small></button>
           <button type="button" class="btn mode" data-act="mode" data-mode="0" data-en="<b>Make Change (3-way pick)</b><small>The remainder of the coins left ÷ 3 picks the winner: 1, 2 or 3</small>"><b>잔돈 맞추기 (3항 선택운)</b><small>남은 동전 수를 3으로 나눈 나머지로 1·2·3번 중 승자</small></button>
-          <button type="button" class="btn mode" data-act="mode" data-mode="2" data-en="<b>Coin Battle (multi-way pick)</b><small>Whoever has the most coins left on screen wins</small>"><b>동전 대결 (다항 선택운)</b><small>자기 코인이 화면에 가장 많이 남으면 승리</small></button>
-          <button type="button" class="btn mode" data-act="mode" data-mode="4" data-en="<b>Memory Match (1–4 players)</b><small>Remember the coins, shake to mix, then find the pairs</small>"><b>짝 맞추기 (1~4인용)</b><small>동전을 기억하고, 흔들어 섞은 뒤 같은 짝 찾기</small></button>
-          <button type="button" class="btn mode" data-act="mode" data-mode="6" data-en="<b>Find the Hidden Coin</b><small>Dig one buried coin out of the pile</small>"><b>숨은 코인 찾기</b><small>동전 더미 밑에 숨은 코인 하나를 찾기</small></button>
+          <button type="button" class="btn mode" data-act="mode" data-mode="2" data-en="<b>Coin Choice (multi-way pick)</b><small>Whoever has the most coins left on screen wins</small>"><b>코인의 선택 (다항 선택운)</b><small>자기 코인이 화면에 가장 많이 남으면 승리</small></button>
+          <button type="button" class="btn mode" data-act="mode" data-mode="4" data-en="<b>Memory Match Game (1–4 players)</b><small>Remember the coins, shake to mix, then find the pairs</small>"><b>짝 맞추기 게임 (1~4인용)</b><small>동전을 기억하고, 흔들어 섞은 뒤 같은 짝 찾기</small></button>
+          <button type="button" class="btn mode" data-act="mode" data-mode="6" data-en="<b>Find the Hidden Coin Game</b><small>Dig one buried coin out of the pile</small>"><b>숨은 코인 찾기 게임</b><small>동전 더미 밑에 숨은 코인 하나를 찾기</small></button>
         </div>
         <button type="button" class="btn" data-act="back" data-en="Back">돌아가기</button>
       </section>
@@ -86,7 +86,7 @@
       </section>
 
       <section id="memoPanel" class="panel" hidden>
-        <h2 data-en="Memory Match">짝 맞추기</h2>
+        <h2 data-en="Memory Match Game">짝 맞추기 게임</h2>
         <div class="rows">
           <div class="row"><span data-en="Stage">단계</span><span class="stepper"><button type="button" class="toggle" data-act="memStage" data-d="-1">−</button><b id="memStageVal"></b><button type="button" class="toggle" data-act="memStage" data-d="1">+</button></span></div>
           <div class="row"><span data-en="Players">몇 명?</span><span class="lang-sw"><button type="button" class="toggle" data-act="memPlayers" data-v="1" data-en="1">1명</button><button type="button" class="toggle" data-act="memPlayers" data-v="2" data-en="2">2명</button><button type="button" class="toggle" data-act="memPlayers" data-v="3" data-en="3">3명</button><button type="button" class="toggle" data-act="memPlayers" data-v="4" data-en="4">4명</button></span></div>
@@ -100,7 +100,7 @@
       </section>
 
       <section id="hidePanel" class="panel" hidden>
-        <h2 data-en="Find the Hidden Coin">숨은 코인 찾기</h2>
+        <h2 data-en="Find the Hidden Coin Game">숨은 코인 찾기 게임</h2>
         <div class="rows">
           <div class="row"><span data-en="Stage">단계</span><span class="stepper"><button type="button" class="toggle" data-act="hideStage" data-d="-1">−</button><b id="hideStageVal"></b><button type="button" class="toggle" data-act="hideStage" data-d="1">+</button></span></div>
         </div>
@@ -173,6 +173,7 @@
   <script src="tarot-data-en.js"></script>
   <script src="tarot-pics.js"></script>
   <script src="faces/index.js"></script>
+  <script src="emoji-ko.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

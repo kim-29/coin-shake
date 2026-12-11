@@ -740,3 +740,9 @@ html, body {
 .pick.coin.on { border-color: #ffd36e; border-width: 3px; background: rgba(255, 211, 110, 0.18); }
 .pick.coin.on .zi { box-shadow: 0 0 0 calc(var(--u) * 0.9) #ffd36e, 0 0 calc(var(--u) * 3) rgba(255, 211, 110, 0.75); border-radius: 50%; }
 #coinHead .set-back { grid-column: 1 / -1; width: 100%; }
+
+.name-row textarea { font: inherit; font-size: calc(var(--u) * 4); padding: calc(var(--u) * 2.2) calc(var(--u) * 3); border-radius: calc(var(--u) * 2.5); border: 2px solid rgba(255,255,255,0.3); background: rgba(0,0,0,0.3); color: #fff; outline: none; resize: none; width: 100%; box-sizing: border-box; }
+.name-row textarea:focus { border-color: #ffd36e; }
+
+.g-row { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2); }
+.g-row .btn { width: 100%; padding: calc(var(--u) * 2.4) calc(var(--u) * 1); font-size: calc(var(--u) * 3.3); white-space: nowrap; }

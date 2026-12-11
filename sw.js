@@ -1,6 +1,6 @@
 // 코인 오라클 서비스 워커: 오프라인 실행용 캐시
 // 파일을 고친 뒤 배포할 때는 VERSION 숫자를 올려 주세요.
-const VERSION = 'coinshake-v77';
+const VERSION = 'coinshake-v87';
 const FILES = [
   './coin-icons/egg.svg',
   './coin-icons/bowl-with-spoon.svg',
@@ -384,6 +384,7 @@ const FILES = [
   './tarot-art/web/75.webp',
   './tarot-art/web/76.webp',
   './tarot-art/web/77.webp',
+  './emoji-ko.js',
   './game.js',
   './sounds/coin-hit.js',
   './manifest.webmanifest',
@@ -408,6 +409,7 @@ self.addEventListener('activate', event => {
 // 네트워크 우선, 실패하면 캐시 (온라인이면 항상 최신 파일)
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
+  if (new URL(event.request.url).origin !== self.location.origin) return;   // 아이콘 검색 같은 다른 사이트 요청은 캐시에 담지 않는다
   event.respondWith(
     fetch(event.request)
       .then(res => {
