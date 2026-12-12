@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="stylesheet" href="style.css?v=115">
+  <link rel="stylesheet" href="style.css?v=119">
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -161,21 +161,29 @@
       <section id="physPanel" class="panel" hidden>
         <h2 data-en="Physics">물리 옵션</h2>
         <div class="rows scroll">
+          <div id="physRowsA"></div>
           <div class="row slider">
             <div class="sl-head"><span data-en="Number of coins">동전 개수</span><b class="sl-val" id="coinsVal">20</b></div>
             <input type="range" id="coinsInput" min="10" max="30" step="1" value="20" aria-label="coins">
             <small data-en="10 to 30 · default 20 · Make Change">10개부터 30개까지 · 기본값 20개 · 잔돈 맞추기</small>
           </div>
+          <div id="physRowsB"></div>
           <div id="physRows"></div>
           <button type="button" class="btn small" data-act="resetPhys" data-en="Reset physics to defaults">물리 옵션 기본값으로</button>
         </div>
-        <button type="button" class="btn" data-act="settings" data-en="Back to settings">설정으로 돌아가기</button>
+        <div class="back-row">
+          <button type="button" class="btn" data-act="settings" data-en="Previous">이전 화면</button>
+          <button type="button" class="btn" data-act="back" data-en="Home">처음 화면</button>
+        </div>
       </section>
 
       <section id="bgPanel" class="panel" hidden>
         <h2 data-en="Backgrounds">배경화면</h2>
         <div class="rows scroll"><div id="bgGrid" class="pick-grid"></div></div>
-        <button type="button" class="btn" data-act="settings" data-en="Back to settings">설정으로 돌아가기</button>
+        <div class="back-row">
+          <button type="button" class="btn" data-act="settings" data-en="Previous">이전 화면</button>
+          <button type="button" class="btn" data-act="back" data-en="Home">처음 화면</button>
+        </div>
       </section>
 
       <section id="coinPanel" class="panel" hidden>
@@ -183,7 +191,10 @@
         <p id="coinTip" class="zod-tip"></p>
         <div id="coinHead" class="pick-grid coins coin-head"></div>
         <div class="rows scroll"><div id="coinGrid" class="pick-grid coins"></div></div>
-        <button type="button" class="btn" data-act="settings" data-en="Back to settings">설정으로 돌아가기</button>
+        <div class="back-row">
+          <button type="button" class="btn" data-act="coinPrev" data-en="Previous">이전 화면</button>
+          <button type="button" class="btn" data-act="back" data-en="Home">처음 화면</button>
+        </div>
       </section>
 
       <section id="helpPanel" class="panel" hidden>
@@ -202,6 +213,6 @@
   <script src="tarot-pics.js"></script>
   <script src="faces/index.js"></script>
   <script src="emoji-ko.js"></script>
-  <script src="game.js?v=115"></script>
+  <script src="game.js?v=119"></script>
 </body>
 </html>

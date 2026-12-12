@@ -776,3 +776,7 @@ html.typing #coinPanel .pick-note, html.typing #coinPanel #coinTip { display: no
 /* 로또 결과: 숫자를 크게 */
 #result.lotto span { border-radius: calc(var(--u) * 5); font-size: calc(var(--u) * 11); font-weight: 900; line-height: 1.25; color: #fff; text-align: center; word-spacing: 0.1em; max-width: 92vw; display: block; }
 #result.lotto b { font-size: calc(var(--u) * 7); }
+
+/* 세부 설정 화면 아래: 이전 화면 / 처음 화면 두 버튼 */
+.back-row { display: flex; gap: calc(var(--u) * 3); width: 100%; }
+.back-row .btn { flex: 1; min-width: 0; }

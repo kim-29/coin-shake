@@ -435,7 +435,7 @@
 
     coinSprite = makeCoinSprite(R, dpr, skinKey());
     silverSprite = makeCoinSprite(R, dpr, 'silver');
-    zodiacSprites = {}; iconSprites = {}; skinSprites = {};
+    zodiacSprites = {}; iconSprites = {}; skinSprites = {}; tossSprites = {};
     faceSprites = {};
     tarotSprites = {};
     bgCanvas = makeBackground();
@@ -1599,7 +1599,7 @@
     R = nr;
     coinSprite = makeCoinSprite(R, dpr, skinKey());
     silverSprite = makeCoinSprite(R, dpr, 'silver');
-    zodiacSprites = {}; iconSprites = {}; skinSprites = {};
+    zodiacSprites = {}; iconSprites = {}; skinSprites = {}; tossSprites = {};
     faceSprites = {};
     tarotSprites = {};
   }
@@ -2226,7 +2226,7 @@
   function tossSideThumb(pk, side) {
     const cfg = pairCfg(pk);
     if (side === 'f') { const id = tossFrontId(cfg); return thumbHtml(id === null ? skinKey() : id); }
-    return tossBackIsStar(cfg) ? `<img class="zi" src="${coinThumb('starBack')}" alt="">` : thumbHtml(cfg.b);
+    return tossBackIsStar(cfg) ? `<img class="zi" src="${coinThumb(tossStarKey(cfg))}" alt="">` : thumbHtml(cfg.b);
   }
   const coinLabel = id => isSkinKey(id) ? nm(COIN_SKINS.find(c => c.key === id)) : coinName(id);
   function refreshToss() {
@@ -2259,7 +2259,7 @@
     const tile = (val, inner, label, extra = '') => `<button type="button" class="pick coin${curVal === val ? ' on' : ''}${extra}" data-act="tossSet" data-v="${esc(String(val))}"${extra ? ' disabled' : ''}>${inner}<span>${label}</span></button>`;
     let html = side === 'f'
       ? tile('default', thumbHtml(mySetCoin() === null ? skinKey() : mySetCoin()), tr('내 기본 코인', 'My default coin'))
-      : tile('star', `<img class="zi" src="${coinThumb('starBack')}" alt="">`, tr('별 (기본)', 'Star (default)'));
+      : tile('star', `<img class="zi" src="${coinThumb(tossStarKey(cfg))}" alt="">`, tr('별 (기본)', 'Star (default)'));
     html += COIN_SKINS.map(c => { const open = n >= c.unlock; return tile(c.key, `<img class="zi" src="${coinThumb(c.key)}" alt="">`, open ? nm(c) : `🔒 ${c.unlock}${tr('판', ' rounds')}`, open ? '' : ' locked'); }).join('');
     html += custom.sets.filter(st => userSetOf(st).items().length).map(st => `<h3 class="pick-head">${esc(st.name || tr('이름 없는 선택세트', 'Untitled set'))}</h3>` +
       userSetOf(st).items().map(id => tile(id, playerIcon(id), esc(coinName(id)))).join('')).join('');
@@ -2268,7 +2268,7 @@
   // ───────────────────────── 동전 던지기 (모드 1) ─────────────────────────
   // 큰 동전 하나를 터치하거나 흔들면 위로 던져져 빙글빙글 돌다 떨어진다. 앞면 = 기본 코인 그림, 뒷면 = 별
   let toss = null;   // { phase: 'wait' | 'fly' | 'land', t, ang(현재 각도: 0 앞면, π 뒷면), a0, a1, result }
-  let tossSprites = {};
+  var tossSprites = {};   // var: 화면 크기·코인 크기를 바꿀 때(앞쪽 코드)에도 비울 수 있게
   const TOSS_FLY = 1.6, TOSS_LAND = 0.45;
   const tossR = () => Math.min(W, H) * 0.27;
   // id: null(내 기본 클래식 코인) / 클래식 코인 키 / 코인 id. 인물 코인은 표정이 움직여서 캐시하지 않는다
@@ -2282,6 +2282,13 @@
     if (!iconSpriteOf(v)) return coinSprite;   // 그림이 아직 안 읽혔으면 잠깐 금화
     return tossSprites[key] || (tossSprites[key] = makeCoinSprite(R, dpr * k, 'ip|' + v));
   }
+  // 별 뒷면의 색은 앞쪽 코인을 따름: 클래식 코인은 그 코인 색, 인물 코인은 금색, 나머지(아이콘·사진·글자)는 동색
+  function tossStarKey(cfg) {
+    const fId = tossFrontId(cfg);
+    const v = fId === null ? null : isSkinKey(fId) ? fId : coinVisual(fId);
+    const base = v === null || v === undefined ? skinKey() : isSkinKey(v) ? v : typeof v === 'string' && v.startsWith('pack:') ? 'gold' : null;
+    return base ? backPalKey(base) : 'starBack';
+  }
   function tossSprite(side) {
     const k = Math.max(1, tossR() / R), cfg = pairCfg(curPairKey());
     const key = side + '|' + Math.round(tossR() * dpr) + '|' + String(settings.coin) + '|' + skinKey() + '|' + (cfg.f || '') + '|' + (cfg.b || '');
@@ -2289,10 +2296,7 @@
     if (side === 'back' && !tossBackIsStar(cfg)) return tossCoinSprite(cfg.b, k, key);
     if (side === 'back') {
       if (tossSprites[key]) return tossSprites[key];
-      const v = fId === null ? null : isSkinKey(fId) ? fId : coinVisual(fId);
-      // 별 뒷면의 색은 앞쪽 코인을 따름: 클래식 코인은 그 코인 색, 인물 코인은 금색, 나머지(아이콘·사진·글자)는 동색
-      const base = v === null || v === undefined ? skinKey() : isSkinKey(v) ? v : typeof v === 'string' && v.startsWith('pack:') ? 'gold' : null;
-      return (tossSprites[key] = makeCoinSprite(R, dpr * k, base ? backPalKey(base) : 'starBack'));
+      return (tossSprites[key] = makeCoinSprite(R, dpr * k, tossStarKey(cfg)));
     }
     return tossCoinSprite(fId, k, key);
   }
@@ -2864,7 +2868,7 @@
 
   function devText() {
     const lines = [
-      `[개발 v115] ${state} · ${input.name}${input.fallback ? '(길게 누르기)' : ''}`,
+      `[개발 v119] ${state} · ${input.name}${input.fallback ? '(길게 누르기)' : ''}`,
       `화면 ${W}×${H} · 상자 ${BW}×${BH} · R ${R.toFixed(1)}`,
       `가속 ${lastAccel.x.toFixed(1)}, ${lastAccel.y.toFixed(1)} m/s²`,
       `정지까지 ${shakenOnce && state === 'shaking' ? Math.max(0, P.idle - idleTime).toFixed(1) : '-'}초 · 화면 안 ${coins.filter(isOnScreen).length}개`,
@@ -4804,24 +4808,28 @@
   });
   coinsInput.addEventListener('change', saveSettings);
 
+  // 순서: 동전 크기 → 동전 개수(HTML 쪽 항목) → 대기 시간 → 나머지
   function buildPhysControls() {
-    const box = document.getElementById('physRows');
-    box.innerHTML = PHYS_DEFS.map(d => `
+    const groups = { physRowsA: ['coinSize'], physRowsB: ['idle'], physRows: PHYS_DEFS.map(d => d.key).filter(k => k !== 'coinSize' && k !== 'idle') };
+    for (const [id, keys] of Object.entries(groups)) {
+      const box = document.getElementById(id);
+      box.innerHTML = keys.map(k => PHYS_DEFS.find(x => x.key === k)).map(d => `
       <div class="row slider" data-key="${d.key}">
         <div class="sl-head"><span>${tr(d.label, d.en)}</span><b class="sl-val"></b></div>
         <input type="range" min="${d.min}" max="${d.max}" step="${d.step}" aria-label="${tr(d.label, d.en)}">
         <small>${tr(d.tip, d.tipEn)} · ${tr('기본값', 'default')} ${d.fmt(d.def)}</small>
       </div>`).join('');
-    box.querySelectorAll('.slider').forEach(row => {
-      const d = PHYS_DEFS.find(x => x.key === row.dataset.key);
-      const inp = row.querySelector('input');
-      inp.addEventListener('input', () => {
-        P[d.key] = Number(inp.value);
-        row.querySelector('.sl-val').textContent = d.fmt(P[d.key]);
-        applyPhysChange(d.key);
+      box.querySelectorAll('.slider').forEach(row => {
+        const d = PHYS_DEFS.find(x => x.key === row.dataset.key);
+        const inp = row.querySelector('input');
+        inp.addEventListener('input', () => {
+          P[d.key] = Number(inp.value);
+          row.querySelector('.sl-val').textContent = d.fmt(P[d.key]);
+          applyPhysChange(d.key);
+        });
+        inp.addEventListener('change', saveSettings);
       });
-      inp.addEventListener('change', saveSettings);
-    });
+    }
   }
 
   function applyPhysChange(key) {
@@ -4859,7 +4867,14 @@
     const icon = typeof v === 'string' && v.startsWith('pack:') ? liveFaceIcon(v.slice(5), esc(playerName(id))) : playerIcon(id);
     return `<${act ? 'button type="button"' : 'div'} class="pick coin view${act ? ' act' : ''}"${act ? ` ${act}` : ''}>${icon}<span>${esc(playerName(id))}</span>${extra}</${act ? 'button' : 'div'}>`;
   };
-  const backBtn = (act, label, data = '') => `<button type="button" class="btn sub set-back" data-act="${act}"${data}><b>${label}</b></button>`;
+  const backBtn = () => '';   // 위쪽 '← 내 코인' 버튼은 없앰: 아래 '이전 화면' 버튼이 바로 이전 화면으로 돌아감
+  // 이전 화면: 코인 고치기 → 세트 고치기(또는 코인 더하기 → 세트 고치기) → 목록 → 설정
+  const coinParentView = v => {
+    const [kind, a] = (v || '').split(':');
+    if (!kind) return undefined;   // 목록: 설정으로
+    if (kind === 'add' || kind === 'coin') return 'edit:' + a;
+    return null;                   // 세트 구경·세트 고치기: 목록으로
+  };
   const userSetById = id => custom.sets.find(s => s.id === id);
   // 화면(보기)이 바뀌면 스크롤을 맨 위로 되돌린다 (안 하면 짧은 화면에서 빈 화면으로 보임)
   let lastCoinViewKey = null;
@@ -5301,7 +5316,12 @@
   function coinShopAct(act, btn) {
     const sc = () => { const el = document.querySelector('#coinPanel .rows.scroll'); if (el) el.scrollTop = 0; };
     if (act !== 'setDel' && act !== 'coinDel') delArm = null;
-    if (act === 'coinSet') { coinView = 'set:' + btn.dataset.key; sc(); }
+    if (act === 'coinPrev') {
+      const up = coinParentView(coinView);
+      if (up === undefined) { showPanel('settings'); return; }
+      coinView = up; sc();
+    }
+    else if (act === 'coinSet') { coinView = 'set:' + btn.dataset.key; sc(); }
     else if (act === 'coinSetBack') coinView = null;
     else if (act === 'setNew') {
       const st = { id: newCustomId(), name: '', coins: [] };
@@ -5377,7 +5397,7 @@
   function refreshSettings() {
     document.getElementById('bgNow').textContent = nm(bgOf(settings.bg));
     document.getElementById('coinNow').textContent = mySetCoin() !== null ? coinName(mySetCoin()) : nm(COIN_SKINS.find(c => c.key === skinKey()));
-    document.querySelectorAll('#physRows .slider').forEach(row => {
+    document.querySelectorAll('#physRowsA .slider, #physRowsB .slider, #physRows .slider').forEach(row => {
       const d = PHYS_DEFS.find(x => x.key === row.dataset.key);
       row.querySelector('input').value = P[d.key];
       row.querySelector('.sl-val').textContent = d.fmt(P[d.key]);
@@ -5528,7 +5548,7 @@
     else if (act === 'phys') showPanel('phys');
     else if (act === 'bgShop') { showPanel('bg'); refreshBgShop(); }
     else if (act === 'coinShop') { coinView = null; showPanel('coin'); refreshCoinShop(); }
-    else if (['coinSet', 'coinSetBack', 'setNew', 'setEdit', 'coinEditBack', 'setDel', 'coinEdit', 'coinDel', 'coinAdd', 'addTab', 'addFrom', 'addIcon', 'addEmoji', 'addAuto', 'altIcon', 'gSearch', 'gPaste', 'gNew', 'pNew'].includes(act)) coinShopAct(act, btn);
+    else if (['coinPrev', 'coinSet', 'coinSetBack', 'setNew', 'setEdit', 'coinEditBack', 'setDel', 'coinEdit', 'coinDel', 'coinAdd', 'addTab', 'addFrom', 'addIcon', 'addEmoji', 'addAuto', 'altIcon', 'gSearch', 'gPaste', 'gNew', 'pNew'].includes(act)) coinShopAct(act, btn);
     else if (act === 'pickBg') { settings.bg = btn.dataset.bg; saveSettings(); bgCanvas = makeBackground(); refreshBgShop(); }
     else if (act === 'pickCoin') {   // 기본 코인이든 세트 코인이든 누른 코인을 동전 던지기·잔돈 맞추기에 씀
       const raw = btn.dataset.coin, c = COIN_SKINS.find(x => x.key === raw);
