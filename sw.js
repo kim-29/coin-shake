@@ -1,6 +1,6 @@
 // 코인 오라클 서비스 워커: 오프라인 실행용 캐시
 // 파일을 고친 뒤 배포할 때는 VERSION 숫자를 올려 주세요.
-const VERSION = 'coinshake-v125';
+const VERSION = 'coinshake-v127';
 const FILES = [
   './coin-icons/egg.svg',
   './coin-icons/bowl-with-spoon.svg',
@@ -386,6 +386,10 @@ const FILES = [
   './tarot-art/web/77.webp',
   './emoji-ko.js',
   './game.js',
+  './bg/spring.jpg',
+  './bg/summer.jpg',
+  './bg/autumn.jpg',
+  './bg/winter.jpg',
   './lang-ja.js',
   './sounds/coin-hit.js',
   './manifest.webmanifest',

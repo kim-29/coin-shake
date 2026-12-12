@@ -466,7 +466,7 @@
     zodiacSprites = {}; iconSprites = {}; skinSprites = {}; tossSprites = {};
     faceSprites = {};
     tarotSprites = {};
-    bgCanvas = makeBackground();
+    rebuildBg();
     layoutHud();
     layoutMenuUnit();
   }
@@ -1403,6 +1403,23 @@
     ctx.drawImage(sp.gloss, x - h, y - h, h * 2, h * 2);
   }
 
+  // 계절 사진: 불러오는 대로 그려 둔다. 사진은 화면을 꽉 채우게(가운데 기준으로 잘라서) 그리고, 동전이 잘 보이게 살짝 어둡게 한다
+  const bgPhotos = {};
+  function bgPhoto(key) {
+    if (bgPhotos[key]) return bgPhotos[key];
+    const im = bgPhotos[key] = new Image();
+    im.onload = () => { if (typeof rebuildBg === 'function') { bgThumbs[key] = null; rebuildBg(); if (!document.getElementById('bgPanel').hidden) refreshBgShop(); } };
+    im.src = `bg/${key}.jpg`;
+    return im;
+  }
+  function drawBgPhoto(g, key, w, h) {
+    const im = bgPhoto(key);
+    if (im.complete && im.naturalWidth) {
+      const r = Math.max(w / im.naturalWidth, h / im.naturalHeight), iw = w / r, ih = h / r;
+      g.drawImage(im, (im.naturalWidth - iw) / 2, (im.naturalHeight - ih) / 2, iw, ih, 0, 0, w, h);
+    } else { g.fillStyle = '#10243a'; g.fillRect(0, 0, w, h); }
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(0, 0, w, h);
+  }
   // ── 배경화면 (설정 > 배경화면에서 고름. 새 배경은 이 목록에 추가) ──
   const BACKGROUNDS = [
     { key: 'felt', name: '초록 펠트', en: 'Green felt', draw(g, w, h, k) {
@@ -1467,6 +1484,12 @@
       g.beginPath(); g.arc(mx, my, mr, 0, Math.PI * 2); g.arc(mx + mr * 0.45, my - mr * 0.2, mr * 0.85, 0, Math.PI * 2, true);
       g.fillStyle = '#fff1c2'; g.fill('evenodd'); g.restore();
     } },
+    // ── 계절 배경: 사진(bg 폴더) 위에 움직이는 입자(SEASON_FX)와 천천히 움직이는 화면을 겹친다 ──
+    { key: 'spring', name: '봄 벚꽃', en: 'Spring blossoms', season: 'spring', photo: 'bg/spring.jpg', draw(g, w, h) { drawBgPhoto(g, 'spring', w, h); } },
+    { key: 'summer', name: '여름 소나기', en: 'Summer rain', season: 'summer', photo: 'bg/summer.jpg', draw(g, w, h) { drawBgPhoto(g, 'summer', w, h); } },
+    { key: 'autumn', name: '가을 낙엽', en: 'Autumn leaves', season: 'autumn', photo: 'bg/autumn.jpg', draw(g, w, h) { drawBgPhoto(g, 'autumn', w, h); } },
+    { key: 'winter', name: '겨울 눈', en: 'Winter snow', season: 'winter', photo: 'bg/winter.jpg', draw(g, w, h) { drawBgPhoto(g, 'winter', w, h); } },
+    { key: 'seasons', name: '사계절', en: 'Four seasons', seasons: true, draw(g, w, h) { drawBgPhoto(g, 'winter', w, h); } },
   ];
   const bgOf = key => BACKGROUNDS.find(b => b.key === key) || BACKGROUNDS[0];
   function makeBackground(key = settings.bg, w = W, h = H, scale = dpr) {
@@ -1475,6 +1498,87 @@
     cv.height = Math.round(h * scale);
     bgOf(key).draw(cv.getContext('2d'), cv.width, cv.height, scale);
     return cv;
+  }
+
+  // ── 움직이는 배경: 정지 그림 위에 입자를 겹쳐 그린다 (settings.bgMotion이 꺼져 있으면 정지 그림만) ──
+  const SEASON_ORDER = ['spring', 'summer', 'autumn', 'winter'];
+  const SEASON_SEC = 30, SEASON_FADE = 4;   // 한 계절 30초, 계절이 바뀔 때 4초 동안 서서히
+  let seasonBases = null, bgFx = {}, bgClock = 0, bgSeasonStart = 0;
+  const seasonNow = () => { const m = new Date().getMonth() + 1; return m >= 3 && m <= 5 ? 0 : m >= 6 && m <= 8 ? 1 : m >= 9 && m <= 11 ? 2 : 3; };
+  function rebuildBg() {
+    bgCanvas = makeBackground();
+    bgFx = {}; seasonBases = null;
+    if (bgOf(settings.bg).seasons) { seasonBases = SEASON_ORDER.map(k => makeBackground(k)); bgClock = 0; bgSeasonStart = seasonNow(); }
+  }
+  // 입자: 화면 크기에 맞춰 개수를 정하고, 각 입자는 {x,y,s,v,ph,rot,vr,c} 같은 값을 가진다
+  const FX = {
+    spring: {
+      count: () => Math.round(Math.min(40, 10 + W * H / 14000)),
+      make(first) { const u = Math.min(W, H) / 400; return { x: Math.random() * W, y: first ? Math.random() * H : -20 * u, s: (7 + Math.random() * 6) * u, v: (28 + Math.random() * 30) * u, ph: Math.random() * 6, sw: (14 + Math.random() * 22) * u, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 3, c: ['#ffc4d4', '#ffb0c6', '#ffd9e3', '#ff9fb8'][Math.random() * 4 | 0] }; },
+      step(p, dt, t) { p.y += p.v * dt; p.x += Math.sin(t * 1.1 + p.ph) * p.sw * dt + p.v * 0.18 * dt; p.rot += p.vr * dt; return p.y > H + 20 || p.x > W + 30; },
+      draw(g, p, t) { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(1, 0.6 + 0.4 * Math.cos(t * 2 + p.ph)); g.fillStyle = p.c; g.beginPath(); g.ellipse(0, 0, p.s, p.s * 0.55, 0, 0, Math.PI * 2); g.fill(); g.restore(); },
+    },
+    summer: {   // 소나기 줄기 + 반딧불
+      count: () => Math.round(Math.min(70, 16 + W * H / 9000)),
+      make(first) { const u = Math.min(W, H) / 400; return { x: Math.random() * (W + 80) - 20, y: first ? Math.random() * H : -30 * u, len: (14 + Math.random() * 18) * u, v: (520 + Math.random() * 260) * u, a: 0.14 + Math.random() * 0.2, w: Math.max(1, u * 1.1) }; },
+      step(p, dt) { p.y += p.v * dt; p.x -= p.v * 0.18 * dt; return p.y > H + 20; },
+      draw(g, p) { g.strokeStyle = `rgba(200,230,255,${p.a})`; g.lineWidth = p.w; g.beginPath(); g.moveTo(p.x, p.y); g.lineTo(p.x + p.len * 0.18, p.y - p.len); g.stroke(); },
+      extra: { count: () => 9, make() { const u = Math.min(W, H) / 400; return { x: Math.random() * W, y: H * (0.3 + Math.random() * 0.65), ph: Math.random() * 6, r: (2.2 + Math.random() * 1.6) * u, sp: 0.4 + Math.random() * 0.6 }; },
+        draw(g, p, t, a) { p.x += Math.sin(t * 0.5 * p.sp + p.ph) * 0.35; p.y += Math.cos(t * 0.4 * p.sp + p.ph * 2) * 0.25; const b = Math.max(0, Math.sin(t * 1.6 * p.sp + p.ph)); if (b <= 0.02) return;
+          const gr = g.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 6); gr.addColorStop(0, `rgba(230,255,150,${0.75 * b * a})`); gr.addColorStop(1, 'rgba(230,255,150,0)'); g.fillStyle = gr; g.beginPath(); g.arc(p.x, p.y, p.r * 6, 0, Math.PI * 2); g.fill(); } },
+    },
+    autumn: {
+      count: () => Math.round(Math.min(34, 8 + W * H / 16000)),
+      make(first) { const u = Math.min(W, H) / 400; return { x: Math.random() * W, y: first ? Math.random() * H : -24 * u, s: (11 + Math.random() * 8) * u, v: (34 + Math.random() * 34) * u, ph: Math.random() * 6, sw: (26 + Math.random() * 34) * u, rot: Math.random() * 6, vr: (Math.random() - 0.5) * 2.2, c: ['#e2582b', '#f0a030', '#c23b22', '#e8c13a', '#b5471f'][Math.random() * 5 | 0] }; },
+      step(p, dt, t) { p.y += p.v * dt; p.x += Math.sin(t * 0.9 + p.ph) * p.sw * dt; p.rot += p.vr * dt; return p.y > H + 30; },
+      draw(g, p, t) { g.save(); g.translate(p.x, p.y); g.rotate(p.rot); g.scale(Math.cos(t * 1.4 + p.ph) * 0.7 + 0.3 * Math.sign(Math.cos(t * 1.4 + p.ph) || 1), 1); g.fillStyle = p.c; g.beginPath(); g.moveTo(0, -p.s); g.quadraticCurveTo(p.s * 0.9, -p.s * 0.2, 0, p.s); g.quadraticCurveTo(-p.s * 0.9, -p.s * 0.2, 0, -p.s); g.fill(); g.strokeStyle = 'rgba(60,20,5,0.4)'; g.lineWidth = Math.max(1, p.s * 0.08); g.beginPath(); g.moveTo(0, -p.s * 0.8); g.lineTo(0, p.s); g.stroke(); g.restore(); },
+    },
+    winter: {
+      count: () => Math.round(Math.min(90, 22 + W * H / 6500)),
+      make(first) { const u = Math.min(W, H) / 400, r = Math.random(); return { x: Math.random() * W, y: first ? Math.random() * H : -8 * u, s: (1.5 + r * r * 4) * u, v: (18 + r * 46) * u, ph: Math.random() * 6, sw: (8 + r * 16) * u, a: 0.45 + r * 0.5 }; },
+      step(p, dt, t) { p.y += p.v * dt; p.x += Math.sin(t * 0.8 + p.ph) * p.sw * dt; return p.y > H + 10; },
+      draw(g, p) { g.fillStyle = `rgba(245,250,255,${p.a})`; g.beginPath(); g.arc(p.x, p.y, p.s, 0, Math.PI * 2); g.fill(); },
+    },
+  };
+  // 한 계절의 입자를 alpha 만큼 진하게 그린다 (사계절 배경에서 계절이 바뀔 때는 두 계절이 겹침)
+  function drawSeasonFx(kind, alpha, dt, t) {
+    const def = FX[kind]; if (!def || alpha <= 0.01) return;
+    let st = bgFx[kind];
+    const n = def.count();
+    if (!st) { st = bgFx[kind] = { parts: Array.from({ length: n }, () => def.make(true)), extra: def.extra ? Array.from({ length: def.extra.count() }, () => def.extra.make()) : null }; }
+    ctx.save(); ctx.globalAlpha = alpha;
+    for (let i = 0; i < st.parts.length; i++) {
+      const p = st.parts[i];
+      if (def.step(p, dt, t)) st.parts[i] = def.make(false);
+      def.draw(ctx, p, t);
+    }
+    if (st.extra) for (const p of st.extra) def.extra.draw(ctx, p, t, 1);
+    ctx.restore();
+  }
+  // 사진을 아주 천천히 확대·이동해 살아 있는 화면처럼 보이게 한다
+  function kenBurns(t, motion) {
+    const z = motion ? 1.06 + 0.035 * Math.sin(t * 0.13) : 1.0;
+    const dx = motion ? Math.sin(t * 0.07) * W * 0.02 : 0, dy = motion ? Math.cos(t * 0.09) * H * 0.012 : 0;
+    ctx.translate(W / 2 + dx, H / 2 + dy); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
+  }
+  let bgLastT = 0;
+  function drawBgLayer() {
+    const now = performance.now() / 1000, dt = Math.min(0.05, Math.max(0, bgLastT ? now - bgLastT : 0.016)); bgLastT = now;
+    const def = bgOf(settings.bg), motion = settings.bgMotion !== false;
+    if (def.seasons && seasonBases) {
+      bgClock += motion ? dt : 0;
+      const pos = bgClock / SEASON_SEC, idx = Math.floor(pos), frac = (pos - idx) * SEASON_SEC;
+      const cur = (bgSeasonStart + idx) % 4, nxt = (cur + 1) % 4;
+      const fade = frac > SEASON_SEC - SEASON_FADE ? (frac - (SEASON_SEC - SEASON_FADE)) / SEASON_FADE : 0;
+      ctx.save(); kenBurns(now, motion);
+      ctx.drawImage(seasonBases[cur], 0, 0, W, H);
+      if (fade > 0) { ctx.globalAlpha = fade; ctx.drawImage(seasonBases[nxt], 0, 0, W, H); ctx.globalAlpha = 1; }
+      ctx.restore();
+      if (motion) { drawSeasonFx(SEASON_ORDER[cur], 1 - fade, dt, now); if (fade > 0) drawSeasonFx(SEASON_ORDER[nxt], fade, dt, now); }
+      return;
+    }
+    if (bgCanvas) { ctx.save(); if (def.photo) kenBurns(now, motion); ctx.drawImage(bgCanvas, 0, 0, W, H); ctx.restore(); }
+    if (motion && def.season) drawSeasonFx(def.season, 1, dt, now);
   }
 
   // ───────────────────────── 동전 배치 ─────────────────────────
@@ -2897,7 +3001,7 @@
 
   function devText() {
     const lines = [
-      `[개발 v125] ${state} · ${input.name}${input.fallback ? '(길게 누르기)' : ''}`,
+      `[개발 v127] ${state} · ${input.name}${input.fallback ? '(길게 누르기)' : ''}`,
       `화면 ${W}×${H} · 상자 ${BW}×${BH} · R ${R.toFixed(1)}`,
       `가속 ${lastAccel.x.toFixed(1)}, ${lastAccel.y.toFixed(1)} m/s²`,
       `정지까지 ${shakenOnce && state === 'shaking' ? Math.max(0, P.idle - idleTime).toFixed(1) : '-'}초 · 화면 안 ${coins.filter(isOnScreen).length}개`,
@@ -3080,7 +3184,7 @@
     const quake = reveal && reveal.opened && reveal.ot < 0.35 ? R * 0.3 * (1 - reveal.ot / 0.35) : 0;
     ctx.save();
     if (quake) ctx.translate((Math.random() - 0.5) * 2 * quake, (Math.random() - 0.5) * 2 * quake);
-    if (bgCanvas) ctx.drawImage(bgCanvas, 0, 0, W, H);
+    drawBgLayer();
 
     if (state === 'stopped' && mode !== 7) drawFloorCount();
     drawNewModeUnder();
@@ -4871,9 +4975,12 @@
   const bgThumbs = {};
   function refreshBgShop() {
     const grid = document.getElementById('bgGrid');
-    grid.innerHTML = BACKGROUNDS.map(b => {
-      if (!bgThumbs[b.key]) bgThumbs[b.key] = makeBackground(b.key, 90, 150, 2).toDataURL();
-      return `<button type="button" class="pick${b.key === settings.bg ? ' on' : ''}" data-act="pickBg" data-bg="${b.key}"><img src="${bgThumbs[b.key]}" alt=""><span>${nm(b)}</span></button>`;
+    grid.innerHTML = `<button type="button" class="btn sub wide bg-motion" data-act="bgMotion"><b>${tr('움직이는 배경', 'Moving background')}: ${settings.bgMotion === false ? tr('꺼짐', 'Off') : tr('켜짐', 'On')}</b></button>` + BACKGROUNDS.map(b => {
+      let th;
+      if (b.seasons) th = `<span class="bg4">${SEASON_ORDER.map(k => `<img src="bg/${k}.jpg" alt="">`).join('')}</span>`;
+      else if (b.photo) th = `<img src="${b.photo}" alt="">`;
+      else { if (!bgThumbs[b.key]) bgThumbs[b.key] = makeBackground(b.key, 90, 150, 2).toDataURL(); th = `<img src="${bgThumbs[b.key]}" alt="">`; }
+      return `<button type="button" class="pick${b.key === settings.bg ? ' on' : ''}" data-act="pickBg" data-bg="${b.key}">${th}<span>${nm(b)}</span></button>`;
     }).join('');
   }
   // 내 코인: 모은 코인은 고를 수 있고, 아직 못 모은 코인은 그림자와 남은 판 수
@@ -5616,7 +5723,8 @@
     else if (act === 'bgShop') { showPanel('bg'); refreshBgShop(); }
     else if (act === 'coinShop') { coinView = null; showPanel('coin'); refreshCoinShop(); }
     else if (['coinPrev', 'coinSet', 'coinSetBack', 'setNew', 'setEdit', 'coinEditBack', 'setDel', 'coinEdit', 'coinDel', 'coinAdd', 'addTab', 'addFrom', 'addIcon', 'addEmoji', 'addAuto', 'addText', 'coinTab', 'coinBase', 'autoPhoto', 'altIcon', 'gSearch', 'gPaste', 'gNew', 'pNew'].includes(act)) coinShopAct(act, btn);
-    else if (act === 'pickBg') { settings.bg = btn.dataset.bg; saveSettings(); bgCanvas = makeBackground(); refreshBgShop(); }
+    else if (act === 'pickBg') { settings.bg = btn.dataset.bg; saveSettings(); rebuildBg(); refreshBgShop(); }
+    else if (act === 'bgMotion') { settings.bgMotion = settings.bgMotion === false; saveSettings(); refreshBgShop(); }
     else if (act === 'pickCoin') {   // 기본 코인이든 세트 코인이든 누른 코인을 동전 던지기·잔돈 맞추기에 씀
       const raw = btn.dataset.coin, c = COIN_SKINS.find(x => x.key === raw);
       if (c) { if ((settings.rounds || 0) < c.unlock) return; settings.coin = c.key; }
