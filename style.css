@@ -780,3 +780,6 @@ html.typing #coinPanel .pick-note, html.typing #coinPanel #coinTip { display: no
 /* 세부 설정 화면 아래: 이전 화면 / 처음 화면 두 버튼 */
 .back-row { display: flex; gap: calc(var(--u) * 3); width: 100%; }
 .back-row .btn { flex: 1; min-width: 0; }
+
+.lang-list { display: flex; flex-direction: column; gap: calc(var(--u) * 2.5); width: 100%; }
+.lang-list .btn.mode.on { border-color: #ffcf4a; background: rgba(255, 207, 74, 0.14); }

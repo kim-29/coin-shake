@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="stylesheet" href="style.css?v=119">
+  <link rel="stylesheet" href="style.css?v=125">
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -142,7 +142,7 @@
       <section id="settingsPanel" class="panel" hidden>
         <h2 data-en="Settings">설정</h2>
         <div class="rows scroll">
-          <div class="row"><span>Language · 언어</span><span class="lang-sw"><button type="button" class="toggle" data-act="lang" data-lang="en">English</button><button type="button" class="toggle" data-act="lang" data-lang="ko">한국어</button></span></div>
+          <div class="row"><span data-en="Language">언어</span><button type="button" class="toggle" id="langNow" data-act="langMenu"></button></div>
           <div class="row"><span data-en="Sound effects">효과음</span><button type="button" class="toggle" data-set="sound"></button></div>
           <div class="row"><span data-en="Music">배경 음악</span><button type="button" class="toggle" data-set="music"></button></div>
           <div class="row"><span data-en="Collision sparks">충돌 불꽃</span><button type="button" class="toggle" data-set="sparks"></button></div>
@@ -156,6 +156,15 @@
           </div>
         </div>
         <button type="button" class="btn" data-act="back" data-en="Back">돌아가기</button>
+      </section>
+
+      <section id="langPanel" class="panel" hidden>
+        <h2 data-en="Language">언어</h2>
+        <div class="rows scroll"><div id="langList" class="lang-list"></div></div>
+        <div class="back-row">
+          <button type="button" class="btn" data-act="settings" data-en="Previous">이전 화면</button>
+          <button type="button" class="btn" data-act="back" data-en="Home">처음 화면</button>
+        </div>
       </section>
 
       <section id="physPanel" class="panel" hidden>
@@ -213,6 +222,7 @@
   <script src="tarot-pics.js"></script>
   <script src="faces/index.js"></script>
   <script src="emoji-ko.js"></script>
-  <script src="game.js?v=119"></script>
+  <script src="lang-ja.js?v=125"></script>
+  <script src="game.js?v=125"></script>
 </body>
 </html>
