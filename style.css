@@ -434,10 +434,10 @@ html, body {
 #result .final-btn { pointer-events: auto; margin-top: calc(var(--u) * 1.5); width: auto; padding: calc(var(--u) * 2.4) calc(var(--u) * 7); font-size: calc(var(--u) * 4.2); }
 
 /* 스크롤 바: 휴대폰처럼 스크롤할 때만 잠깐 보이는 얇은 막대 (PC 기본 스크롤 바는 숨김) */
-.rows.scroll, .fc-scroll, #helpList, .zod-grid { position: relative; scrollbar-width: none; cursor: grab; }
-#helpList.dragging, .rows.scroll.dragging, .fc-scroll.dragging, .zod-grid.dragging { cursor: grabbing; user-select: none; }
+.rows.scroll, .fc-scroll, #helpList, .zod-grid, #tossList { position: relative; scrollbar-width: none; cursor: grab; }
+#helpList.dragging, .rows.scroll.dragging, .fc-scroll.dragging, .zod-grid.dragging, #tossList.dragging { cursor: grabbing; user-select: none; }
 .rows.scroll button, .rows.scroll input, .fc-scroll button { cursor: pointer; }
-.rows.scroll::-webkit-scrollbar, .fc-scroll::-webkit-scrollbar, #helpList::-webkit-scrollbar, .zod-grid::-webkit-scrollbar { display: none; }
+.rows.scroll::-webkit-scrollbar, .fc-scroll::-webkit-scrollbar, #helpList::-webkit-scrollbar, .zod-grid::-webkit-scrollbar, #tossList::-webkit-scrollbar { display: none; }
 .sb-thumb {
   position: absolute; right: 2px; width: 4px; border-radius: 2px;
   background: rgba(255, 255, 255, 0.55); pointer-events: none;
@@ -755,7 +755,8 @@ html, body { overscroll-behavior: none; }
 html.typing #coinPanel .pick-note, html.typing #coinPanel #coinTip { display: none; }
 
 /* 동전 던지기: 두 선택지 고르기 */
-#tossPanel .buttons { padding: calc(var(--u) * 1.2); max-height: 46vh; overflow-y: auto; scrollbar-width: none; }
+#tossPanel .buttons { padding: calc(var(--u) * 1.2); max-height: none; flex: 1 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; touch-action: pan-y; overscroll-behavior: contain; }
+#tossList button { cursor: pointer; }
 #tossPanel .btn.mode.on { border-color: var(--gold, #ffd36a); box-shadow: 0 0 0 calc(var(--u) * 0.6) rgba(255, 211, 106, 0.5); }
 .toss-row { display: flex; gap: calc(var(--u) * 2); align-items: stretch; width: 100%; }
 .toss-row .btn.mode { flex: 1; }
@@ -787,3 +788,34 @@ html.typing #coinPanel .pick-note, html.typing #coinPanel #coinTip { display: no
 .pick img[src^="bg/"] { aspect-ratio: 3 / 5; object-fit: cover; }
 .bg4 { display: grid; grid-template-rows: repeat(4, 1fr); aspect-ratio: 3 / 5; border-radius: calc(var(--u) * 2); overflow: hidden; }
 .pick .bg4 img[src^="bg/"] { width: 100%; height: 100%; min-height: 0; object-fit: cover; border-radius: 0; aspect-ratio: auto; }
+#tossPanel .toss-btns { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 3); width: 100%; margin: calc(var(--u) * 2) 0 0; }
+#tossPanel .toss-btns .btn { min-width: 0; }
+#tossPanel .toss-btns .btn:disabled { opacity: 0.35; cursor: default; }
+#tossPanel > * { flex-shrink: 0; }
+#tossPanel > #tossList { flex-shrink: 1; }
+
+/* 선택항목 고르기: 이름만 있는 버튼, 고르면 그림이 나타난다 */
+#zodiacPanel .zod-grid { grid-template-columns: repeat(2, 1fr); gap: calc(var(--u) * 2.5); }
+#hud.land #zodiacPanel .zod-grid { grid-template-columns: repeat(4, 1fr); gap: calc(var(--u) * 2); }
+#zodiacPanel .zod { flex-direction: row; justify-content: center; gap: calc(var(--u) * 2.5); min-height: calc(var(--u) * 14); padding: calc(var(--u) * 2) calc(var(--u) * 3);
+  border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 999px; background: rgba(255, 255, 255, 0.08); opacity: 1; }
+#zodiacPanel .zod i { display: none; }
+#zodiacPanel .zod.on { border-color: #ffd36e; background: rgba(255, 211, 110, 0.16); box-shadow: 0 0 0 calc(var(--u) * 0.6) rgba(255, 211, 110, 0.5); }
+#zodiacPanel .zod.on i { display: block; --zs: calc(var(--u) * 10); width: var(--zs); height: var(--zs); box-shadow: none; flex: none; }
+#hud.land #zodiacPanel .zod i, #hud.land #zodiacPanel .zod.on i { width: calc(var(--u) * 10); max-width: none; height: calc(var(--u) * 10); aspect-ratio: auto; }
+#zodiacPanel .zod span { font-size: calc(var(--u) * 4.2); }
+#zodiacPanel .zod-btns { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 3); width: 100%; }
+#zodiacPanel .zod-btns .btn { min-width: 0; }
+#zodiacPanel .zod-btns .btn:disabled { opacity: 0.35; cursor: default; }
+#zodiacPanel .zod-btns .wide-btn { grid-column: 1 / -1; }
+#zodiacPanel .zod-grid { width: 100%; box-sizing: border-box; }
+
+/* 선택항목 고르기 첫 화면: 선택세트 제목 목록 */
+#zodiacPanel .zod-grid.sets { grid-template-columns: 1fr; }
+#zodiacPanel .zod-set { width: 100%; }
+#zodiacPanel .zod-newset { width: 100%; }
+#zodiacPanel .zod-btns [hidden], #zodiacPanel #zodiacCount[hidden] { display: none; }
+#zodiacPanel .zod-btns .wide-btn { grid-column: 1 / -1; }
+#zodiacPanel .zod-btns[hidden] { display: none; }
+#zodiacPanel .zod-grid.sets .set-list { display: flex; flex-direction: column; gap: calc(var(--u) * 2.5); width: 100%; }
+#zodiacPanel .zod-grid.sets .pick-head { margin: 0 0 calc(var(--u) * 1.5); }

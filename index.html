@@ -12,7 +12,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png">
   <link rel="apple-touch-icon" href="icons/icon-180.png">
-  <link rel="stylesheet" href="style.css?v=127">
+  <link rel="stylesheet" href="style.css?v=137">
 </head>
 <body>
   <canvas id="game"></canvas>
@@ -66,14 +66,20 @@
       </section>
 
       <section id="zodiacPanel" class="panel" hidden>
-        <h2 data-en="Choose your coins">쓸 동전 고르기</h2>
+        <h2 id="zodTitle" data-en="Choose items">선택항목 고르기</h2>
         <div id="setTabs" class="set-tabs"></div>
         <p class="zod-tip" data-en="Pick one coin per player. Pick 5 for a 5-player game.">사람 수만큼 코인을 골라요. 5개를 고르면 5인용이에요.</p>
         <div id="zodiacGrid" class="zod-grid"></div>
         <p id="zodiacCount" class="zod-count"></p>
-        <div class="zod-row">
-          <button type="button" class="btn primary" id="zodiacGo" data-act="zodGo" data-en="Start game">게임 시작하기</button>
-          <button type="button" class="btn" data-act="toMode" data-en="Back">돌아가기</button>
+        <div class="zod-btns" id="zodListBtns">
+          <button type="button" class="btn" data-act="zodBack" data-en="Previous">이전 화면</button>
+          <button type="button" class="btn" data-act="back" data-en="Home">처음 화면</button>
+        </div>
+        <div class="zod-btns" id="zodSetBtns">
+          <button type="button" class="btn" id="zodDelBtn" data-act="zodDelSet"><b>삭제하기</b></button>
+          <button type="button" class="btn" id="zodEditBtn" data-act="zodEditSet" data-en="Edit coins">코인 편집</button>
+          <button type="button" class="btn primary" id="zodiacGo" data-act="zodGo" data-en="Start">시작하기</button>
+          <button type="button" class="btn" data-act="zodBack" data-en="Back">돌아가기</button>
         </div>
       </section>
 
@@ -81,6 +87,17 @@
         <h2 data-en="What are you choosing?">어떤 선택을 할까요?</h2>
         <p class="pick-note toss-legend" data-en="Left coin = first word · right coin = second word">왼쪽 동전이 나오면 앞의 말 · 오른쪽 동전이 나오면 뒤의 말</p>
         <div class="buttons" id="tossList"></div>
+        <div class="toss-btns">
+          <button type="button" class="btn" data-act="tossOpenAdd" data-en="Add">추가하기</button>
+          <button type="button" class="btn" id="tossDelBtn" data-act="tossDelSel" disabled><b>삭제하기</b></button>
+          <button type="button" class="btn primary" data-act="tossStart" data-en="Start">시작하기</button>
+          <button type="button" class="btn" data-act="toMode" data-en="Back">돌아가기</button>
+        </div>
+      </section>
+
+
+      <section id="tossAddPanel" class="panel" hidden>
+        <h2 data-en="Add a choice">선택 추가하기</h2>
         <div class="toss-add">
           <p class="pick-note" data-en="Heads/Tails uses your default coin (change it in My coins); tap the coins beside other pairs to change them. Or write your own two choices (saved only on this device)">앞면/뒷면은 내 기본 코인(내 코인에서 바꿔요), 나머지는 양옆 동전을 눌러 바꿀 수 있어요. 직접 두 가지를 써서 추가할 수도 있어요 (이 휴대폰에만 저장돼요)</p>
           <div class="toss-inputs">
@@ -92,9 +109,9 @@
             <span class="toss-newlabel" id="tossNewLabel"></span>
             <button type="button" class="btn sub toss-thumb" id="tossNewB" data-act="tossCoin" data-pair="new" data-side="b"></button>
           </div>
-          <button type="button" class="btn primary" data-act="tossAdd" data-en="Add and start">추가하고 시작</button>
+          <button type="button" class="btn primary" data-act="tossAdd" data-en="Add to list">목록에 추가</button>
         </div>
-        <button type="button" class="btn" data-act="toMode" data-en="Back">돌아가기</button>
+        <button type="button" class="btn" data-act="tossAddBack" data-en="Back">돌아가기</button>
       </section>
 
       <section id="tossCoinPanel" class="panel" hidden>
@@ -222,7 +239,7 @@
   <script src="tarot-pics.js"></script>
   <script src="faces/index.js"></script>
   <script src="emoji-ko.js"></script>
-  <script src="lang-ja.js?v=127"></script>
-  <script src="game.js?v=127"></script>
+  <script src="lang-ja.js?v=137"></script>
+  <script src="game.js?v=137"></script>
 </body>
 </html>
