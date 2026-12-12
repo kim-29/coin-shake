@@ -11,7 +11,7 @@ html, body {
   user-select: none;
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
-  font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+  font-family: "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
 }
 
 #game {
@@ -204,6 +204,7 @@ html, body {
   font-weight: 700;
   color: #fff;
   padding: calc(var(--u) * 3.8) 0;
+  display: flex; align-items: center; justify-content: center; line-height: 1.25; text-align: center;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.1);
@@ -752,3 +753,26 @@ html, body {
 html, body { overscroll-behavior: none; }
 /* 글자를 입력하는 동안은 안내 글을 접어 좁아진 화면을 입력칸에 쓴다 */
 html.typing #coinPanel .pick-note, html.typing #coinPanel #coinTip { display: none; }
+
+/* 동전 던지기: 두 선택지 고르기 */
+#tossPanel .buttons { padding: calc(var(--u) * 1.2); max-height: 46vh; overflow-y: auto; scrollbar-width: none; }
+#tossPanel .btn.mode.on { border-color: var(--gold, #ffd36a); box-shadow: 0 0 0 calc(var(--u) * 0.6) rgba(255, 211, 106, 0.5); }
+.toss-row { display: flex; gap: calc(var(--u) * 2); align-items: stretch; width: 100%; }
+.toss-row .btn.mode { flex: 1; }
+.toss-del { flex: none; width: calc(var(--u) * 12); }
+.toss-add { width: 100%; display: flex; flex-direction: column; gap: calc(var(--u) * 2); margin: calc(var(--u) * 2) 0; }
+.toss-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: calc(var(--u) * 2); }
+.toss-inputs input { min-width: 0; padding: calc(var(--u) * 2.6); font-size: calc(var(--u) * 4); border-radius: calc(var(--u) * 2.5); border: 1px solid rgba(255, 255, 255, 0.35); background: rgba(0, 0, 0, 0.4); color: #fff; text-align: center; }
+
+.toss-thumb { flex: none; width: calc(var(--u) * 15); padding: calc(var(--u) * 1) !important; display: flex; align-items: center; justify-content: center; }
+.toss-thumb .zi, .toss-thumb img { width: 100%; height: auto; }
+.toss-legend { margin: 0 0 calc(var(--u) * 1); }
+#tossCoinPanel #tossCoinGrid { max-height: 62vh; }
+#tossCoinPanel h2 { margin-bottom: calc(var(--u) * 2); }
+.toss-thumb.fixed { opacity: 0.9; pointer-events: none; }
+.toss-newcoins { display: flex; align-items: center; gap: calc(var(--u) * 2); }
+.toss-newlabel { flex: 1; text-align: center; font-size: calc(var(--u) * 3.2); opacity: 0.75; }
+
+/* 로또 결과: 숫자를 크게 */
+#result.lotto span { border-radius: calc(var(--u) * 5); font-size: calc(var(--u) * 11); font-weight: 900; line-height: 1.25; color: #fff; text-align: center; word-spacing: 0.1em; max-width: 92vw; display: block; }
+#result.lotto b { font-size: calc(var(--u) * 7); }
